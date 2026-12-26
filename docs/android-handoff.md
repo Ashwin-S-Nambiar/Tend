@@ -1,8 +1,7 @@
 # Tend for Android: handoff
 
-Start here when building the native Android app. Design and features are signed off; development has not started.
+The brief the Android app was built from, kept for its decisions. The app shipped as v1.0.0 and has moved on since; [`android/README.md`](../android/README.md) describes how it works now.
 
-- **Branch:** `native-android` (from `main` at `d7823ba`). Do all work here.
 - **Design canvas:** https://claude.ai/artifact/L9fjiAcA4a1SZo4kNe99Xw (36 boards, 9 pages). Read it with the Artifact tool (`action: "read"`), not a web fetch. It is the source of truth for layout, copy, colours and states. Comments left on it reach the session that watches it.
 - **Animation guidance:** use the `/apple-design` skill for springs, sheets, gestures and the splash.
 - **House rules:** `.claude/CLAUDE.md` applies. The object is Pip's day (sun, noon, dusk, night scenes); teal is the one action colour.

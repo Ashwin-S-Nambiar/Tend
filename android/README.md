@@ -8,7 +8,7 @@ how the app is built and released. the [main readme](../README.md) covers what i
 - **pure logic.** `core/` is plain kotlin with `java.time` and no android imports (a test checks), so schedules, reminders, actions and undo are unit tested.
 - **one alarm.** `alarm/Alarms` arms a single exact alarm for the earliest upcoming reminder, follow-up or refill check, falling back to inexact when exact alarms aren't allowed. every data change re-arms it and clears notifications for doses already logged.
 - **notification buttons.** `ActionReceiver` applies the same actions as the screens and waits for the write to reach disk before returning.
-- **no ui libraries.** navigation, sheets, controls and type are tend's own, on compose foundation.
+- **one ui library.** navigation, sheets, controls and type are tend's own, on compose foundation. the glass is kyant's backdrop.
 - **reduced motion.** animator scale 0 turns movement into fades and silences haptics and sound.
 
 ```
