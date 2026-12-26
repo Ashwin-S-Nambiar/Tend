@@ -44,6 +44,7 @@ data class TodayModel(
     val focus: Slot?,
     val later: List<Slot>,
     val past: List<Slot>,
+    val missed: List<Slot>,
     val prn: List<PrnRow>,
     val stock: List<StockRow>,
     val low: List<StockRow>,
@@ -64,7 +65,9 @@ fun today(allMeds: List<Medicine>, routines: List<Routine>, logs: List<DoseLog>,
         ?: slots.find { it.state == GroupState.Snoozed }
         ?: slots.find { it.state == GroupState.Upcoming }
     val later = slots.filter { it != focus && (it.state == GroupState.Upcoming || it.state == GroupState.Snoozed) }
-    val past = slots.filter { it != focus && (it.state == GroupState.Done || it.state == GroupState.Unlogged) }
+    val past = slots.filter { it != focus && it.state == GroupState.Done }
+    val missed = slotsOn(active, routines, logs, addDays(today, -1), now).filter { it.state != GroupState.Done } +
+        slots.filter { it != focus && it.state == GroupState.Unlogged }
     val prn = active.filter { it.schedule is Schedule.Prn }.map { PrnRow(it, prnState(it, logs, now)) }
     val stock = active.mapNotNull { m -> stockInfo(m, routines, today)?.let { StockRow(m, it) } }
     val courses = active.mapNotNull { m -> courseDay(m, today)?.takeIf { it.total != null }?.let { CourseRow(m, it) } }
@@ -79,6 +82,7 @@ fun today(allMeds: List<Medicine>, routines: List<Routine>, logs: List<DoseLog>,
         focus = focus,
         later = later,
         past = past,
+        missed = missed,
         prn = prn,
         stock = stock,
         low = stock.filter { it.info.low },

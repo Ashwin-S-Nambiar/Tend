@@ -100,6 +100,7 @@ import co.ashwin.tend.feel.Haptic
 import co.ashwin.tend.feel.Sound
 import co.ashwin.tend.ui.screens.DayView
 import co.ashwin.tend.ui.screens.DoseSheet
+import co.ashwin.tend.ui.screens.HistoryPart
 import co.ashwin.tend.ui.screens.HistoryScreen
 import co.ashwin.tend.ui.screens.MealTimesScreen
 import co.ashwin.tend.ui.screens.MedicineDetail
@@ -209,7 +210,7 @@ fun TendRoot(reduced: Boolean, splash: Boolean, onSplashDone: () -> Unit, setBar
                     Box(
                         if (overlays.any || welcome) Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.statusBars).padding(top = 8.dp)
                         else Modifier.align(Alignment.BottomCenter)
-                            .then(if (layout.phone) Modifier.padding(bottom = Chrome.foot + 8.dp) else Modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 16.dp)),
+                            .padding(bottom = Chrome.foot + 8.dp),
                     ) { CompositionLocalProvider(LocalGlass provides page) { ToastHost() } }
                     if (splash) Splash(dark && !welcome, welcome, onSplashDone)
                 }
@@ -240,8 +241,8 @@ private fun Shell(layout: Layout) {
     val behind = rememberLayerBackdrop()
     val lift = if (bottomInset > 32.dp) bottomInset + 8.dp else maxOf(bottomInset, 14.dp)
     val due = dueNow()
-    val nudge = layout.phone && due != null && (Nav.tab != Tab.Today || !Chrome.takeVisible)
-    val foot = lift + BarHeight + if (nudge) 64.dp else 0.dp
+    val nudge = layout.mode != Mode.Land && due != null && (Nav.tab != Tab.Today || !Chrome.takeVisible)
+    val foot = (if (layout.phone) lift + BarHeight else maxOf(bottomInset, 14.dp)) + if (nudge) 64.dp else 0.dp
     LaunchedEffect(foot) { Chrome.foot = foot }
     Row(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
         if (!layout.phone) Rail(slim = layout.mode == Mode.Land, top = top)
@@ -257,7 +258,7 @@ private fun Shell(layout: Layout) {
                             scaleX = sc; scaleY = sc
                         },
                 ) {
-                    CompositionLocalProvider(LocalBottom provides if (layout.phone) foot + 28.dp else 32.dp) { Screens(layout, top) }
+                    CompositionLocalProvider(LocalBottom provides if (layout.phone) foot + 28.dp else if (nudge) 104.dp else 32.dp) { Screens(layout, top) }
                     if (!Chrome.bleed) Box(
                         Modifier.fillMaxWidth().height(top + 6.dp).background(
                             androidx.compose.ui.graphics.Brush.verticalGradient(
@@ -267,14 +268,14 @@ private fun Shell(layout: Layout) {
                     )
                 }
             }
-            if (layout.phone) CompositionLocalProvider(LocalGlass provides behind) {
-                Column(Modifier.align(Alignment.BottomCenter).padding(horizontal = if (layout.narrow) 12.dp else 18.dp).padding(bottom = lift).widthIn(max = 460.dp)) {
+            if (layout.mode != Mode.Land) CompositionLocalProvider(LocalGlass provides behind) {
+                Column(Modifier.align(Alignment.BottomCenter).padding(horizontal = if (layout.narrow) 12.dp else 18.dp).padding(bottom = if (layout.phone) lift else maxOf(bottomInset, 14.dp)).widthIn(max = if (layout.phone) 460.dp else 400.dp)) {
                     AnimatedVisibility(
                         nudge,
                         enter = slideInVertically(spring(0.85f, 420f)) { it } + fadeIn(tween(160)),
                         exit = slideOutVertically(tween(200, easing = EaseOut)) { it } + fadeOut(tween(140)),
                     ) { NudgeBar(due) }
-                    TabBar()
+                    if (layout.phone) TabBar()
                 }
             }
         }
@@ -292,7 +293,7 @@ private fun Screens(layout: Layout, top: Dp) {
     val reduced = LocalReducedMotion.current
     val route = Nav.current
     // On wide screens the Medicines and History lists stay put while their detail changes beside them.
-    val key: Any = if (layout.panel) when (route) {
+    val key: Any = if (layout.split) when (route) {
         is Route.Medicine -> Route.Medicines
         is Route.Day -> Route.History
         else -> route
@@ -312,10 +313,10 @@ private fun Screens(layout: Layout, top: Dp) {
     ) { (_, r) ->
         when (r) {
             Route.Today -> TodayScreen(top)
-            Route.Medicines -> if (layout.panel) MedicinesSplit(null, top) else MedicinesScreen(top)
-            is Route.Medicine -> if (layout.panel) MedicinesSplit(r.id, top) else MedicineDetail(r.id, top)
-            Route.History -> if (layout.panel) HistorySplit(null, top) else HistoryScreen(top)
-            is Route.Day -> if (layout.panel) HistorySplit(r.date, top) else DayView(r.date, top, page = true)
+            Route.Medicines -> if (layout.split) MedicinesSplit(null, top) else MedicinesScreen(top)
+            is Route.Medicine -> if (layout.split) MedicinesSplit(r.id, top) else MedicineDetail(r.id, top)
+            Route.History -> if (layout.split) HistorySplit(null, top) else HistoryScreen(top)
+            is Route.Day -> if (layout.split) HistorySplit(r.date, top) else DayView(r.date, top, page = true)
             Route.You -> YouScreen(top)
             Route.MealTimes -> MealTimesScreen(top)
         }
@@ -325,11 +326,14 @@ private fun Screens(layout: Layout, top: Dp) {
 @Composable
 private fun MedicinesSplit(selected: String?, top: Dp) {
     val route = Nav.current
-    val id = (route as? Route.Medicine)?.id ?: selected
+    val s = rememberStored()
+    val id = (route as? Route.Medicine)?.id ?: selected ?: s.meds.firstOrNull { !it.isArchived }?.id
     Row(Modifier.fillMaxSize()) {
-        Box(Modifier.weight(1f)) { MedicinesScreen(top, id) }
-        Box(Modifier.width(420.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(top = top + 24.dp, end = 24.dp, bottom = 24.dp)) {
-            MedicineDetail(id, top, inPanel = true)
+        Box(Modifier.weight(0.46f)) { MedicinesScreen(top, id) }
+        AnimatedContent(id, Modifier.weight(0.54f), transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(90)) }, label = "detail") { m ->
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = top + 72.dp, end = 24.dp, bottom = LocalBottom.current)) {
+                Box(Modifier.widthIn(max = 720.dp)) { MedicineDetail(m, top, inPanel = true) }
+            }
         }
     }
 }
@@ -339,9 +343,12 @@ private fun HistorySplit(selected: String?, top: Dp) {
     val route = Nav.current
     val day = (route as? Route.Day)?.date ?: selected
     Row(Modifier.fillMaxSize()) {
-        Box(Modifier.weight(1f)) { HistoryScreen(top, day) }
-        Box(Modifier.width(400.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(top = top + 24.dp, end = 24.dp, bottom = 24.dp)) {
-            DayView(day, top, page = false)
+        Box(Modifier.weight(0.48f)) { HistoryScreen(top, day, HistoryPart.Summary) }
+        AnimatedContent(day, Modifier.weight(0.52f), transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(90)) }, label = "day") { d ->
+            if (d == null) HistoryScreen(top, null, HistoryPart.Days)
+            else Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = top + 20.dp, end = 24.dp, bottom = LocalBottom.current)) {
+                DayView(d, top, page = false)
+            }
         }
     }
 }

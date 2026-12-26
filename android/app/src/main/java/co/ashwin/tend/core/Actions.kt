@@ -92,6 +92,16 @@ fun take(data: Data, doses: List<Dose>, label: String, at: String = nowKey()): O
     return Outcome(b, chain(u1, u2), "$label taken at ${fmtTime(at)}", Feel.Taken)
 }
 
+fun takeOnTime(data: Data, doses: List<Dose>, label: String): Outcome? {
+    val fresh = doses.filter { d -> data.logs.find { it.same(d.medId, d.due) }?.status != DoseStatus.Taken }
+    if (fresh.isEmpty()) return null
+    fun amount(d: Dose) = d.amount ?: medById(data.meds, d.medId)?.amount ?: 1.0
+    val (a, u1) = putLogs(data, fresh.map { DoseLog(it.medId, it.due, DoseStatus.Taken, amount = amount(it), at = it.due.take(16)) })
+    val (b, u2) = adjustStock(a, fresh.map { StockChange(it.medId, -amount(it)) })
+    val same = fresh.all { it.due == fresh[0].due }
+    return Outcome(b, chain(u1, u2), if (same) "$label taken at ${fmtTime(fresh[0].due)}" else "${plural(fresh.size, "dose")} logged on time", Feel.Taken)
+}
+
 fun skip(data: Data, doses: List<Dose>, label: String, at: String = nowKey()): Outcome? {
     if (doses.isEmpty()) return null
     val logs = doses.map { DoseLog(it.medId, it.due, DoseStatus.Skipped, at = at) }

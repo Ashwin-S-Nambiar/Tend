@@ -77,6 +77,7 @@ import co.ashwin.tend.core.dueDate
 import co.ashwin.tend.core.entries
 import co.ashwin.tend.core.erase
 import co.ashwin.tend.core.fmtDay
+import co.ashwin.tend.core.fmtDrift
 import co.ashwin.tend.core.fmtTime
 import co.ashwin.tend.core.historyCsv
 import co.ashwin.tend.core.lastPeriod
@@ -221,9 +222,11 @@ object HistoryFilter {
     }
 }
 
+enum class HistoryPart { All, Summary, Days }
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun HistoryScreen(top: Dp, selected: String? = null) {
+fun HistoryScreen(top: Dp, selected: String? = null, part: HistoryPart = HistoryPart.All) {
     val p = LocalPalette.current
     val s = rememberStored()
     val now = rememberNow()
@@ -245,7 +248,9 @@ fun HistoryScreen(top: Dp, selected: String? = null) {
     }
     val byDay = remember(mine) { mine.filter { !it.prn }.groupBy { it.day } }
     val open: (String) -> Unit = { d -> if (selected != null) Nav.replace(Route.Day(d)) else Nav.push(Route.Day(d)) }
-    val side = if (l.narrow) 12.dp else if (l.phone) 16.dp else 32.dp
+    val side = if (l.narrow) 12.dp else if (l.phone || part != HistoryPart.All) 16.dp else 32.dp
+    val summary = part != HistoryPart.Days
+    val days = part != HistoryPart.Summary
 
     @Composable
     fun Wide(modifier: Modifier = Modifier, content: @Composable () -> Unit) = Box(modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
@@ -254,9 +259,9 @@ fun HistoryScreen(top: Dp, selected: String? = null) {
 
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = side, end = side, top = top + 8.dp, bottom = LocalBottom.current),
+        contentPadding = PaddingValues(start = if (summary) side else 0.dp, end = if (part == HistoryPart.Days) 24.dp else side, top = top + if (summary) 8.dp else 24.dp, bottom = LocalBottom.current),
     ) {
-        item("title") {
+        if (summary) item("title") {
             Wide(Modifier.padding(bottom = 16.dp)) {
                 TitleRow("History") {
                     Row(Modifier.softShadow(CircleShape).background(p.card, CircleShape).edge(CircleShape).padding(horizontal = 4.dp)) {
@@ -266,7 +271,7 @@ fun HistoryScreen(top: Dp, selected: String? = null) {
                 }
             }
         }
-        item("period") {
+        if (summary) item("period") {
             Wide(Modifier.padding(bottom = 12.dp)) {
                 CardBox {
                     Segmented("Time period", f.span, Span.entries.map { Opt(it, it.label) }, { f.span = it; f.back = 0 }, small = true)
@@ -301,7 +306,7 @@ fun HistoryScreen(top: Dp, selected: String? = null) {
                 }
             }
         }
-        item("tally") {
+        if (summary) item("tally") {
             Wide(Modifier.padding(bottom = 12.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Count(EntryStatus.Taken, counts.taken, Modifier.weight(1f))
@@ -310,7 +315,7 @@ fun HistoryScreen(top: Dp, selected: String? = null) {
                 }
             }
         }
-        if (f.med != null || f.status != null) item("filter") {
+        if (days && (f.med != null || f.status != null)) item("filter") {
             Wide(Modifier.padding(bottom = 8.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     f.med?.let { medById(s.meds, it) }?.let { m -> Btn(m.name, Modifier.weight(1f, fill = false), Kind.Ghost, small = true, trailing = Ic.Close, label = "Show every medicine, not only ${m.name}") { f.med = null } }
@@ -318,7 +323,7 @@ fun HistoryScreen(top: Dp, selected: String? = null) {
                 }
             }
         }
-        if (log.isEmpty()) item("empty") {
+        if (days && log.isEmpty()) item("empty") {
             Column(Modifier.fillMaxWidth().padding(vertical = 32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Pip(Mood.Idle, size = 80.dp, poke = true)
                 Txt(
@@ -327,7 +332,7 @@ fun HistoryScreen(top: Dp, selected: String? = null) {
                 )
             }
         }
-        log.forEach { (d, list) ->
+        if (days) log.forEach { (d, list) ->
             stickyHeader("h$d") {
                 Wide(Modifier.background(p.milk)) {
                     Row(Modifier.fillMaxWidth().tap(sink = 0.99f, label = "Open this day") { open(d) }.heightIn(min = 40.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -345,7 +350,7 @@ fun HistoryScreen(top: Dp, selected: String? = null) {
                 }
             }
         }
-        if (f.med == null && s.meds.any { !it.isArchived && it.schedule !is Schedule.Prn }) item("meds") {
+        if (summary && f.med == null && s.meds.any { !it.isArchived && it.schedule !is Schedule.Prn }) item("meds") {
             Wide(Modifier.padding(top = 8.dp)) { PerMedicine(all) }
         }
     }
@@ -476,6 +481,7 @@ private fun StatusDot(status: EntryStatus) {
 private fun EntryRow(e: Entry, med: Medicine?, onClick: () -> Unit) {
     val p = LocalPalette.current
     var hold by remember { mutableStateOf(false) }
+    val drift = if (e.prn || e.status != EntryStatus.Taken) "" else e.at?.let { fmtDrift(e.due, it) }?.let { " · $it" } ?: ""
     val logged = e.status == EntryStatus.Taken || e.status == EntryStatus.Skipped
     val taken = { act(record(Repo.now.data, e, DoseStatus.Taken)) }
     val skipped = { act(record(Repo.now.data, e, DoseStatus.Skipped)) }
@@ -503,7 +509,7 @@ private fun EntryRow(e: Entry, med: Medicine?, onClick: () -> Unit) {
         med?.let { PillChip(it.look, it.form) }
         Column(Modifier.weight(1f)) {
             Line(e.name, body(16, 600, 1.25f, p.ink))
-            Line((med?.let { medicineDose(it, e.amount) } ?: "") + if (e.prn) " · when needed" else " · due ${fmtTime(e.due)}", body(13, 400, 1.35f, p.soft))
+            Line((med?.let { medicineDose(it, e.amount) } ?: "") + if (e.prn) " · when needed" else " · due ${fmtTime(e.due)}$drift", body(13, 400, 1.35f, p.soft))
         }
         Column(horizontalAlignment = Alignment.End) {
             Line(e.status.label, body(14, 600, 1.3f, if (e.status == EntryStatus.Taken) p.pipInk else p.soft))
@@ -630,7 +636,12 @@ fun DayView(date: String?, top: Dp, page: Boolean) {
     }
     if (!page) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Line(title, body(18, 700, 1.3f, p.ink), Modifier.padding(horizontal = 4.dp).semantics { heading() })
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Line(title, display(20, 800, 1.2f, p.ink), Modifier.weight(1f).padding(horizontal = 4.dp).semantics { heading() })
+                IconBtn(Ic.Back, "Previous day") { Nav.replace(Route.Day(addDays(day, -1))) }
+                if (day < today) IconBtn(Ic.Next, "Next day") { Nav.replace(Route.Day(addDays(day, 1))) }
+                IconBtn(Ic.Close, "Show every day") { Nav.pop() }
+            }
             content()
         }
         return

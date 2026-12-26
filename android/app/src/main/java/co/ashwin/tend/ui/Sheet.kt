@@ -307,7 +307,7 @@ private fun SheetFrame(
         Column(
             Modifier
                 .align(if (wide) Alignment.Center else Alignment.BottomCenter)
-                .then(if (wide) Modifier.widthIn(max = 520.dp).padding(24.dp) else Modifier.fillMaxWidth())
+                .then(if (wide) Modifier.widthIn(max = 520.dp).padding(24.dp) else Modifier.widthIn(max = 600.dp).fillMaxWidth())
                 .heightIn(max = with(density) { (maxH * if (wide) 0.9f else 0.92f).toDp() })
                 .onSizeChanged { height = it.height }
                 .graphicsLayer {

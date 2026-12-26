@@ -415,7 +415,7 @@ fun WelcomeScreen(finish: () -> Unit) {
                 ) { Line(when { step == 0 -> "I have a backup"; step == LAST && !perms.notify -> "Not now"; else -> "Back" }, display(15, 700, 1.2f, p.soft)) }
             }
             val pad = Modifier.fillMaxWidth().padding(horizontal = 22.dp).padding(top = 4.dp, bottom = 10.dp)
-            if (l.mode == Mode.Land) Row(pad, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (l.mode == Mode.Land || !l.phone) Row(pad, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 other(Modifier.weight(1f))
                 next(Modifier.weight(2f))
             } else Column(pad, verticalArrangement = Arrangement.spacedBy(4.dp)) {

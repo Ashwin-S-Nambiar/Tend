@@ -342,7 +342,7 @@ private fun MedicineFields(d: Draft, set: (Draft) -> Unit, names: List<String>, 
     }
     when {
         d.insulin -> Txt(
-            "Next, choose meal times or set times and enter your prescribed units for each dose.",
+            "You set the units on the next step.",
             body(14, 400, 1.4f, p.pipInk),
             Modifier.fillMaxWidth().background(p.pipWash, RoundedCornerShape(16.dp)).padding(horizontal = 14.dp, vertical = 12.dp),
         )
@@ -529,7 +529,7 @@ private fun ScheduleFields(d: Draft, set: (Draft) -> Unit, routines: List<Routin
                 ))
             },
         )
-        Txt("Use the schedule you were prescribed. Set times can include bedtime or a clock time.", body(13, 400, 1.35f, p.soft))
+        Txt("Use the schedule you were prescribed.", body(13, 400, 1.35f, p.soft))
     }
     var repeatOpen by remember { mutableStateOf(d.kind != Schedule.Kind.Daily) }
     Optional(
@@ -628,7 +628,7 @@ private fun ScheduleFields(d: Draft, set: (Draft) -> Unit, routines: List<Routin
     }
     if (mealPlan || (d.before && d.routines.any { it != RoutineId.Wake && it != RoutineId.Bed })) Group("Reminder before meals") {
         Stepper("Minutes before meals", d.beforeMin, { set(d.copy(beforeMin = it, offsets = emptyMap())) }, 0, 120, 5) { if (it > 0) "$it min before" else "At the meal" }
-        Txt("Use your prescribed timing; it varies by medicine.", body(13, 400, 1.35f, p.soft))
+        Txt("As prescribed. It varies by medicine.", body(13, 400, 1.35f, p.soft))
     }
     if (!mealPlan && (slots.size > 1 || d.variable) && d.form != Form.Cream) {
         SwitchRow(d.variable, { v ->
@@ -637,7 +637,7 @@ private fun ScheduleFields(d: Draft, set: (Draft) -> Unit, routines: List<Routin
     }
     if (d.routines.isNotEmpty() || d.variable) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (d.routines.isNotEmpty()) Txt(
-            "Set when you eat or sleep; the reminder time appears below. These times are shared across medicines. Changes apply when you save.",
+            "Your other medicines share these times.",
             body(13, 400, 1.4f, p.soft),
         )
         val unit = if (d.insulin) "units" else d.doseUnit.unit?.label ?: f.noun

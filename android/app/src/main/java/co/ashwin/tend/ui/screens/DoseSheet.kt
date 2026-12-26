@@ -49,6 +49,10 @@ import co.ashwin.tend.core.relDay
 import co.ashwin.tend.core.skip
 import co.ashwin.tend.core.snooze
 import co.ashwin.tend.core.take
+import co.ashwin.tend.core.takeOnTime
+import co.ashwin.tend.core.dayKey
+import co.ashwin.tend.core.fmtGap
+import co.ashwin.tend.core.minutesLate
 import co.ashwin.tend.core.unlog
 import co.ashwin.tend.data.Repo
 import co.ashwin.tend.feel.Feels
@@ -102,6 +106,8 @@ fun DoseSheet(due: String, onDone: () -> Unit) {
                     Btn("Done", Modifier.fillMaxWidth(), Kind.Soft) { close() }
                 } else {
                     val n = pending.size
+                    val behind = if (slot.state == GroupState.Upcoming) 0 else minutesLate(slot.key, now)
+                    val gone = slot.state == GroupState.Unlogged || (slot.state != GroupState.Upcoming && slot.day != dayKey(now))
                     var label = if (chosen.size == n) when (n) {
                         1 -> "Taken"
                         2 -> "Taken, both"
@@ -109,6 +115,8 @@ fun DoseSheet(due: String, onDone: () -> Unit) {
                     } else "Taken, ${chosen.size} of $n"
                     val upcoming = slot.state == GroupState.Upcoming
                     if (upcoming) label = label.replace("Taken", "Take early")
+                    else if (gone) label = label.replace("Taken", "Taken at ${fmtTime(slot.key)}")
+                    else if (behind >= 15) label = label.replace("Taken", "Taken now")
                     Btn(
                         label,
                         Modifier.fillMaxWidth(),
@@ -117,9 +125,12 @@ fun DoseSheet(due: String, onDone: () -> Unit) {
                         enabled = chosen.isNotEmpty(),
                         label = "$label. Long-press for taken at another time",
                         onLongClick = { late = true },
-                    ) { act(take(Repo.now.data, chosen, slot.label)); close() }
+                    ) { act(if (gone) takeOnTime(Repo.now.data, chosen, slot.label) else take(Repo.now.data, chosen, slot.label)); close() }
+                    if (behind >= 15 && !gone) Btn("Taken at ${fmtTime(slot.key)}", Modifier.fillMaxWidth(), Kind.Soft, enabled = chosen.isNotEmpty()) {
+                        act(takeOnTime(Repo.now.data, chosen, slot.label)); close()
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SmallAction("Snooze", "10 min", "Snooze for 10 minutes", Modifier.weight(1f)) {
+                        if (!gone) SmallAction("Snooze", "10 min", "Snooze for 10 minutes", Modifier.weight(1f)) {
                             act(snooze(Repo.now.data, slot.group, 10)); close()
                         }
                         SmallAction("Log time", null, "Log dose at another time", Modifier.weight(1f)) { late = true }
@@ -127,10 +138,14 @@ fun DoseSheet(due: String, onDone: () -> Unit) {
                             act(skip(Repo.now.data, chosen, slot.label)); close()
                         }
                     }
+                    if (behind >= 60) Txt(
+                        "Not sure about a late dose? Check the leaflet or ask your pharmacist.",
+                        body(13, 400, 1.4f, p.soft).copy(textAlign = TextAlign.Center), Modifier.fillMaxWidth(),
+                    )
                     TimeSheet(
                         open = late,
                         onClose = { late = false },
-                        title = "When did you take them?",
+                        title = "When did you take ${if (chosen.size == 1) "it" else "them"}?",
                         defaultTime = dueParts(slot.key).time,
                         day = slot.day,
                         dueKey = slot.key,
@@ -202,7 +217,8 @@ private fun Head(slot: Slot) {
     val s = rememberStored()
     val n = slot.doses.size
     val first = medById(s.meds, slot.doses.first().medId)
-    val overdue = slot.state == GroupState.Due && clock().toEpochMilli() - dueDate(slot.key).toEpochMilli() > 30 * 60_000
+    val now = rememberNow()
+    val overdue = slot.state != GroupState.Done && slot.state != GroupState.Upcoming && minutesLate(slot.key, now) > 30
     val whenText = relDay(slot.day)
     Row(Modifier.padding(top = 4.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Pip(
@@ -217,7 +233,7 @@ private fun Head(slot: Slot) {
         )
         Column(Modifier.weight(1f)) {
             Line(
-                "${slot.label} · ${if (slot.state == GroupState.Upcoming) "at" else "due"} ${fmtTime(slot.key)}${if (whenText == "today") "" else ", $whenText"}",
+                "${slot.label} · ${if (slot.state == GroupState.Upcoming) "at" else "due"} ${fmtTime(slot.key)}${if (whenText == "today") fmtGap(slot.key, now)?.let { " · $it" } ?: "" else ", $whenText"}",
                 display(14, 700, 1.25f, p.pipInk),
             )
             Line(

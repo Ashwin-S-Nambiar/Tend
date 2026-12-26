@@ -46,7 +46,7 @@ fun entries(meds: List<Medicine>, routines: List<Routine>, logs: List<DoseLog>, 
             val status = when {
                 log?.status == DoseStatus.Taken -> EntryStatus.Taken
                 log?.status == DoseStatus.Skipped -> EntryStatus.Skipped
-                d.due > nk || day == nk.take(10) -> EntryStatus.Ahead
+                d.due > nk || (day == nk.take(10) && minutesLate(d.due, now) < 120) -> EntryStatus.Ahead
                 else -> EntryStatus.Missed
             }
             out += Entry(d.medId, med.name, d.due, d.routine, log?.amount ?: d.amount ?: med.amount, log?.at, status, false)

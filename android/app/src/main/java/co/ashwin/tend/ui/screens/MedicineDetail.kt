@@ -135,7 +135,7 @@ private fun Detail(med: Medicine, top: Dp, inPanel: Boolean) {
                     Box(Modifier.size(80.dp).background(p.milk, RoundedCornerShape(24.dp)), contentAlignment = Alignment.Center) { Pill(med.look, med.form, 50.dp) }
                     Column(Modifier.weight(1f).padding(top = 4.dp)) {
                         Line(med.name, display(28, 800, 1.15f, p.ink), Modifier.semantics { heading() })
-                        Txt(doseLine(med), body(16, 400, 1.4f, p.soft))
+                        Line(doseLine(med), body(16, 400, 1.4f, p.soft))
                     }
                     if (inPanel) IconBtn(Ic.More, "More options") { menu = true }
                 }
@@ -198,7 +198,7 @@ private fun Detail(med: Medicine, top: Dp, inPanel: Boolean) {
                         }
                     }
                 }
-                Btn("See every entry", Modifier.fillMaxWidth(), Kind.Soft, small = true, trailing = Ic.Next) {
+                Btn("See every entry", if (l.phone) Modifier.fillMaxWidth() else Modifier.align(Alignment.CenterHorizontally).widthIn(min = 200.dp), Kind.Soft, small = true, trailing = Ic.Next) {
                     HistoryFilter.only(med.id)
                     Nav.go(co.ashwin.tend.ui.Tab.History)
                 }

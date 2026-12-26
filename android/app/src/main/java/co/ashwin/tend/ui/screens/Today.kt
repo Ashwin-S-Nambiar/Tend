@@ -74,6 +74,18 @@ import co.ashwin.tend.core.shortSchedule
 import co.ashwin.tend.core.skip
 import co.ashwin.tend.core.snooze
 import co.ashwin.tend.core.take
+import co.ashwin.tend.core.takeOnTime
+import co.ashwin.tend.core.fmtGap
+import co.ashwin.tend.core.minutesLate
+import co.ashwin.tend.core.PrnRow
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import co.ashwin.tend.core.takePrn
 import co.ashwin.tend.core.today
 import co.ashwin.tend.core.zoneName
@@ -154,7 +166,7 @@ fun TodayScreen(top: androidx.compose.ui.unit.Dp) {
     val onTake: (Slot, String?) -> Unit = { slot, at ->
         hold = slot.key
         val open = slot.doses.filter { doseState(Repo.now.logs, it, nowKey()).pending }
-        act(take(Repo.now.data, open, slot.label, at ?: nowKey()))
+        act(if (at == slot.key) takeOnTime(Repo.now.data, open, slot.label) else take(Repo.now.data, open, slot.label, at ?: nowKey()))
     }
 
     if (l.mode == Mode.Land) {
@@ -191,13 +203,16 @@ fun TodayScreen(top: androidx.compose.ui.unit.Dp) {
             Column(Modifier.widthIn(max = if (l.panel) 960.dp else 800.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 Header(t)
                 TravelCard()
-                if (focus != null) {
-                    DueCard(
-                        focus, t.meds, onTake,
+                AnimatedContent(
+                    focus, contentKey = { it?.key }, label = "due",
+                    transitionSpec = { fadeIn(tween(260, 60)) togetherWith fadeOut(tween(140)) using SizeTransform(clip = false) { _, _ -> spring(1f, 380f) } },
+                ) { f ->
+                    if (f != null) DueCard(
+                        f, t.meds, onTake,
                         big = l.mode == Mode.Tab || l.mode == Mode.Lap,
                         onTakeVisible = { co.ashwin.tend.ui.Chrome.takeVisible = it },
-                    )
-                } else AllDoneCard(t)
+                    ) else AllDoneCard(t)
+                }
                 Lists(t, focus)
                 if (l.mode == Mode.Tab || l.mode == Mode.Lap) YourMedicines(t)
             }
@@ -287,15 +302,20 @@ private fun DueCard(
     var late by remember { mutableStateOf(false) }
     val open = slot.doses.filter { doseState(s.logs, it, nk).pending }
     val due = slot.state == GroupState.Due
-    val overdue = due && clock().toEpochMilli() - dueDate(slot.key).toEpochMilli() > 30 * 60_000
+    val behind = if (due) minutesLate(slot.key, now) else 0
+    val overdue = behind > 30
     val n = slot.doses.size
     val first = medById(meds, slot.doses.first().medId)
-    val title = if (due || slot.state == GroupState.Snoozed) {
+    val taken = open.isEmpty()
+    var wasLate by remember { mutableStateOf(false) }
+    if (behind >= 15 && !wasLate) wasLate = true
+    val title = if (due || taken || slot.state == GroupState.Snoozed) {
         if (n == 1) "Time for ${first?.name ?: "your medicine"}" else "Time for ${plural(n, "medicine")}"
     } else if (n == 1) first?.name ?: "1 medicine" else plural(n, "medicine")
     val meta = if (slot.state == GroupState.Snoozed && slot.until != null) "${slot.label} · snoozed to ${fmtTime(slot.until)}"
-    else "${slot.label} · ${if (due) "due" else "at"} ${fmtTime(slot.key)}${hereSuffix(slot.key)}"
-    val allTaken = open.isEmpty()
+    else fmtGap(slot.key, now)?.takeIf { hereSuffix(slot.key).isEmpty() }?.let { "${slot.label} · ${fmtTime(slot.key)} · $it" }
+        ?: "${slot.label} · ${if (due) "due" else "at"} ${fmtTime(slot.key)}${hereSuffix(slot.key)}"
+    val allTaken = taken
     val mood = when {
         allTaken -> Mood.Taken
         overdue -> Mood.Nudge
@@ -362,13 +382,13 @@ private fun DueCard(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     val takeText = when {
-                        allTaken -> "Taken at ${fmtTime(nk)}"
+                        allTaken -> "Taken"
                         due || slot.state == GroupState.Snoozed -> takeLabel(open.size)
                         else -> "Take early"
                     }
                     Btn(
                         takeText,
-                        Modifier.weight(1f).widthIn(min = 140.dp),
+                        if (big) Modifier.widthIn(min = 240.dp) else Modifier.weight(1f).widthIn(min = 140.dp),
                         Kind.Primary,
                         enabled = !allTaken,
                         icon = Ic.Check,
@@ -381,6 +401,11 @@ private fun DueCard(
                     }
                     IconBtn(Ic.More, "More options", size = 52.dp, tone = if (night) androidx.compose.ui.graphics.Color(0x29FFFFFF) else p.card) { more = true }
                 }
+                if (behind >= 15 || wasLate && allTaken) Btn(
+                    "Took ${if (slot.doses.size == 1) "it" else "them"} at ${fmtTime(slot.key)}",
+                    if (big) Modifier.widthIn(min = 240.dp) else Modifier.fillMaxWidth(),
+                    Kind.Ghost, enabled = !allTaken, icon = Ic.Clock,
+                ) { onTake(slot, slot.key) }
             }
         }
     }
@@ -415,7 +440,7 @@ private fun AllDoneCard(t: TodayModel, modifier: Modifier = Modifier) {
         SceneArt(Scene.Evening, Modifier.matchParentSize())
         Pip(Mood.Done, Modifier.align(Alignment.TopEnd).padding(16.dp), size = 104.dp, poke = true)
         Column(Modifier.align(Alignment.BottomStart).padding(20.dp).padding(end = 96.dp)) {
-            Line("All done for now", display(24, 800, 1.15f, p.ink), Modifier.semantics { heading() })
+            Line(if (t.missed.isEmpty()) "All done for now" else "Nothing due right now", display(24, 800, 1.15f, p.ink), Modifier.semantics { heading() })
             if (next != null && first != null) {
                 Txt(
                     "Next up: ${first.name}${if (next.doses.size > 1) " and ${next.doses.size - 1} more" else ""} at ${fmtTime(next.key)}${relDayAfterTime(next.day, t.today)}.",
@@ -434,34 +459,102 @@ private fun Lists(t: TodayModel, focus: Slot?) {
     val later = t.later.filter { it != focus }
     val past = t.past.filter { it != focus }
     val cols = if (l.mode == Mode.Phone || l.mode == Mode.Land) 1 else 2
+    if (t.missed.isNotEmpty()) MissedList(t.missed, t.meds, t.today, cols)
     if (later.isNotEmpty()) Section("Later today") { Grid(cols, later) { SlotRow(it, t.meds) } }
-    if (t.prn.isNotEmpty()) Section("When needed") {
-        Grid(cols, t.prn) { row ->
-            val st = row.state
-            MedRow(
-                row.med,
-                withFood = false,
-                extra = when {
-                    st?.full == true -> "${st.todayCount} today, that's the most"
-                    st?.nextAt != null -> "next from ${fmtTime(st.nextAt)}"
-                    (st?.todayCount ?: 0) > 0 -> "${st!!.todayCount} today"
-                    else -> null
-                },
-                trailing = {
-                    Btn("Take", kind = Kind.Soft, small = true, enabled = st?.canTake == true, label = "Take ${row.med.name} now") {
-                        act(takePrn(Repo.now.data, row.med))
-                    }
-                },
-            )
+    val low = if (s.settings.refillAlerts) t.low else emptyList()
+    if (!l.panel) {
+        if (cols == 2 && t.prn.size == 1 && t.courses.size == 1) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.weight(1f)) { Section("When needed") { PrnItem(t.prn[0]) } }
+            Box(Modifier.weight(1f)) { Section("Courses") { t.courses[0].let { CourseRow(it.med, it.day.n, it.day.total ?: 0) } } }
+        } else {
+            if (t.prn.isNotEmpty()) Section("When needed") { Grid(cols, t.prn) { PrnItem(it) } }
+            if (t.courses.isNotEmpty()) Section("Courses") { Grid(cols, t.courses) { CourseRow(it.med, it.day.n, it.day.total ?: 0) } }
         }
-    }
-    if (!l.panel && s.settings.refillAlerts && t.low.isNotEmpty()) Section("Running low") {
-        Grid(cols, t.low) { LowRow(it.med, it.info.days ?: 0, it.info.count) }
-    }
-    if (!l.panel && t.courses.isNotEmpty()) Section("Courses") {
-        Grid(cols, t.courses) { CourseRow(it.med, it.day.n, it.day.total ?: 0) }
+        if (low.isNotEmpty()) Section("Running low") { Grid(cols, low) { LowRow(it.med, it.info.days ?: 0, it.info.count) } }
     }
     if (past.isNotEmpty()) Section("Earlier today") { Grid(cols, past) { SlotRow(it, t.meds) } }
+}
+
+@Composable
+private fun PrnItem(row: PrnRow) {
+    val st = row.state
+    MedRow(
+        row.med,
+        withFood = false,
+        extra = when {
+            st?.full == true -> "${st.todayCount} today, the most"
+            st?.nextAt != null -> "next from ${fmtTime(st.nextAt)}"
+            (st?.todayCount ?: 0) > 0 -> "${st!!.todayCount} today"
+            else -> null
+        },
+        trailing = {
+            Btn("Take", kind = Kind.Soft, small = true, enabled = st?.canTake == true, label = "Take ${row.med.name} now") {
+                act(takePrn(Repo.now.data, row.med))
+            }
+        },
+    )
+}
+
+@Composable
+private fun MissedList(slots: List<Slot>, meds: List<Medicine>, today: String, cols: Int) {
+    val p = LocalPalette.current
+    val s = rememberStored()
+    val now = rememberNow()
+    var every by remember { mutableStateOf(false) }
+    fun open(slot: Slot) = slot.doses.filter { doseState(s.logs, it, nowKey(now)).pending }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.animateContentSize()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            H2("Not logged yet", Modifier.weight(1f))
+            if (slots.size > 1) Box(
+                Modifier.heightIn(min = 44.dp).tap(label = "Log each one at the time it was due") { act(takeOnTime(Repo.now.data, slots.flatMap(::open), "All")) }.padding(horizontal = 4.dp),
+                contentAlignment = Alignment.Center,
+            ) { Line("All taken", display(15, 700, 1.2f, p.pipInk)) }
+        }
+        Grid(cols, if (every) slots else slots.takeLast(2)) { slot ->
+            val left = open(slot)
+            val shape = RoundedCornerShape(24.dp)
+            Column(
+                Modifier.fillMaxWidth().animateContentSize().softShadow(shape).background(p.card, shape).padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().tap(sink = 0.98f) { Nav.open(Over.Dose(slot.key)) },
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Box(Modifier.size(46.dp).background(p.sceneTile(slot.scene), RoundedCornerShape(15.dp)), contentAlignment = Alignment.Center) { SceneIcon(slot.scene) }
+                    Column(Modifier.weight(1f)) {
+                        Line(slot.label, display(16, 700, 1.2f, p.ink))
+                        Line(left.mapNotNull { medById(meds, it.medId)?.name }.joinToString(", "), body(14, 400, 1.35f, p.soft))
+                    }
+                    Column(Modifier.padding(end = 6.dp), horizontalAlignment = Alignment.End) {
+                        Line(fmtTime(slot.key), display(15, 700, 1.2f, p.ink))
+                        Line(if (slot.day == today) fmtGap(slot.key, now) ?: "today" else "yesterday", body(13, 400, 1.35f, p.soft))
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MissedAction("Taken on time", p.pipInk, Ic.Check, Modifier.weight(1f)) { act(takeOnTime(Repo.now.data, left, slot.label)) }
+                    MissedAction("Skipped", p.ink, null, Modifier.weight(1f)) { act(skip(Repo.now.data, left, slot.label)) }
+                }
+            }
+        }
+        if (slots.size > 2 && !every) Box(Modifier.fillMaxWidth().heightIn(min = 44.dp).tap(sink = 0.98f) { every = true }, contentAlignment = Alignment.Center) {
+            Line("Show ${slots.size - 2} earlier", display(15, 700, 1.2f, p.pipInk))
+        }
+    }
+}
+
+@Composable
+private fun MissedAction(text: String, color: androidx.compose.ui.graphics.Color, icon: Ic?, modifier: Modifier, onClick: () -> Unit) {
+    val p = LocalPalette.current
+    Row(
+        modifier.heightIn(min = 44.dp).tap(onClick = onClick).background(p.milk, CircleShape).padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+    ) {
+        icon?.let { Icon(it, color, size = 16.dp, stroke = 2.8f) }
+        Line(text, display(15, 700, 1.2f, color))
+    }
 }
 
 @Composable
@@ -624,7 +717,13 @@ private fun Night(t: TodayModel, top: androidx.compose.ui.unit.Dp) {
                     body(17, 400, 1.45f, p.soft).copy(textAlign = TextAlign.Center),
                     Modifier.widthIn(max = 340.dp),
                 )
-                Btn("See tomorrow", Modifier.padding(top = 8.dp), Kind.Ghost, background = p.night2) { Nav.open(Over.Dose("next")) }
+                Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    t.missed.firstOrNull()?.let { m ->
+                        val left = t.missed.sumOf { g -> g.doses.count { doseState(Repo.now.logs, it, nowKey(t.now)).pending } }
+                        Btn("Log ${plural(left, "missed dose")}", kind = Kind.Ghost, background = p.night2) { Nav.open(Over.Dose(m.key)) }
+                    }
+                    Btn("See tomorrow", kind = Kind.Ghost, background = p.night2) { Nav.open(Over.Dose("next")) }
+                }
                 Spacer(Modifier.weight(1f))
             }
         }
@@ -637,38 +736,13 @@ fun TodayPanel() {
     val t = rememberToday()
     val s = rememberStored()
     val p = LocalPalette.current
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
         CardBox {
             Line("This week", body(17, 700, 1.3f, p.ink), Modifier.semantics { heading() })
             WeekRings(34.dp)
         }
-        if (t.low.isNotEmpty() && s.settings.refillAlerts) CardBox {
-            Line("Running low", body(17, 700, 1.3f, p.ink), Modifier.semantics { heading() })
-            t.low.forEach { row ->
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Pip(Mood.Low, size = 48.dp)
-                    Column(Modifier.weight(1f)) {
-                        Line(row.med.name, body(16, 600, 1.3f, p.ink))
-                        Line("${fmtNum(row.info.count)} left · ${plural(row.info.days ?: 0, "day")}", body(14, 400, 1.35f, p.soft))
-                    }
-                    RefillButton(row.med)
-                }
-            }
-        }
-        t.courses.forEach { c ->
-            CardBox(padding = 16.dp) {
-                Line("Course", body(17, 700, 1.3f, p.ink))
-                Txt("${c.med.name}, day ${c.day.n} of ${c.day.total}.${c.day.end?.let { " Ends ${relDay(it, t.today)}." } ?: ""}", body(16, 400, 1.4f, p.soft))
-            }
-        }
-        if (t.prn.isNotEmpty()) CardBox {
-            Line("When needed", body(17, 700, 1.3f, p.ink))
-            t.prn.forEach { r ->
-                Txt(
-                    "${r.med.name}: ${r.state?.last?.let { "last at ${fmtTime(it.take(16))} ${relDay(it.take(10), t.today)}" } ?: "not taken yet"}",
-                    body(16, 400, 1.4f, p.soft),
-                )
-            }
-        }
+        if (t.prn.isNotEmpty()) Section("When needed") { t.prn.forEach { PrnItem(it) } }
+        if (t.low.isNotEmpty() && s.settings.refillAlerts) Section("Running low") { t.low.forEach { LowRow(it.med, it.info.days ?: 0, it.info.count) } }
+        if (t.courses.isNotEmpty()) Section("Courses") { t.courses.forEach { CourseRow(it.med, it.day.n, it.day.total ?: 0) } }
     }
 }

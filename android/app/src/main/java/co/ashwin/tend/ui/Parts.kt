@@ -103,6 +103,7 @@ data class Layout(val mode: Mode, val widthDp: Int, val heightDp: Int) {
     val phone get() = mode == Mode.Phone
     /** Room for side panels and a context pane. */
     val panel get() = mode == Mode.Lap
+    val split get() = mode != Mode.Land && widthDp >= 840
     /** Room for dialogs instead of bottom sheets. */
     val dialogs get() = (mode == Mode.Tab || mode == Mode.Lap)
     /** Compact phones (320 to 360dp wide) tighten type and padding. */
@@ -334,14 +335,14 @@ fun TimeSheet(open: Boolean, onClose: () -> Unit, title: String, defaultTime: St
         if (open) TimeWheel(time) { time = it }
         val at = "${day}T$time"
         val sentence = buildString {
-            append("Logged as taken at ${fmtTime(time)}")
+            append(fmtTime(time))
             append(if (day == co.ashwin.tend.core.dayKey()) " today" else " ${co.ashwin.tend.core.relDay(day)}")
             if (dueKey != null) {
                 val m = minutesBetween(dueDate(dueKey), dueDate(at))
                 when {
-                    m == 0L -> append(", right when it was due")
-                    abs(m) < 120 -> append(", ${abs(m)} minutes ${if (m < 0) "before" else "after"} it was due")
-                    else -> append(", ${co.ashwin.tend.core.fmtOffset(abs(m).toInt())} ${if (m < 0) "before" else "after"} it was due")
+                    m == 0L -> append(", when it was due")
+                    abs(m) < 120 -> append(", ${abs(m)} min ${if (m < 0) "before" else "after"} due")
+                    else -> append(", ${co.ashwin.tend.core.fmtOffset(abs(m).toInt())} ${if (m < 0) "before" else "after"} due")
                 }
             }
             append(".")

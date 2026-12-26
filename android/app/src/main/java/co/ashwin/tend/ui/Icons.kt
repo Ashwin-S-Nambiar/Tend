@@ -53,6 +53,8 @@ enum class Ic(vararg val d: String) {
     Filter("M5 7h14M8 12h8M10.5 17h3"),
     Clock(circle(12f, 12f, 8f), "M12 8v4h3"),
     Camera(rect(3.5f, 7f, 17f, 12.5f, 3.5f), circle(12f, 13.2f, 3.4f), "M9 7l1.2-2.2h3.6L15 7"),
+    Moon("M19.5 14.5A8 8 0 1 1 9.5 4.5a6.5 6.5 0 0 0 10 10Z"),
+    Down("m7 9.5 5 5 5-5"),
     Phone(rect(6f, 3f, 12f, 18f, 3f), "M10.5 17.5h3"),
     Alarm(circle(12f, 13f, 7.5f), "M12 9.5V13l2 1.5M5 4.5 3 6.5M19 4.5l2 2");
 

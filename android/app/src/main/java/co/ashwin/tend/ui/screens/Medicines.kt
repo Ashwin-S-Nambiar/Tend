@@ -15,7 +15,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -82,14 +81,13 @@ fun MedicinesScreen(top: Dp, selected: String? = null) {
     Box(Modifier.fillMaxSize()) {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-                .padding(horizontal = if (l.narrow) 12.dp else if (l.phone) 16.dp else 32.dp)
+                .padding(horizontal = if (l.narrow) 12.dp else if (l.phone || l.split) 16.dp else 32.dp)
                 .padding(top = top + 8.dp, bottom = LocalBottom.current),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(Modifier.widthIn(max = 800.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 TitleRow("Medicines") {
                     if (l.phone) IconBtn(Ic.Plus, "Add medicine", tint = p.pipInk) { Nav.open(Over.Editor(null)) }
-                    else if (active.isNotEmpty()) Btn("Add medicine", small = true, icon = Ic.Plus) { Nav.open(Over.Editor(null)) }
                 }
                 if (active.isEmpty()) {
                     Column(
@@ -149,11 +147,10 @@ private fun MedCard(med: Medicine, selected: Boolean) {
             .fillMaxWidth()
             .heightIn(min = 72.dp)
             .alpha(if (med.isArchived) 0.7f else 1f)
-            .tap(sink = 0.98f, onLongClick = { hold = true }) { if (l.panel && Nav.current is Route.Medicine) Nav.replace(Route.Medicine(med.id)) else Nav.push(Route.Medicine(med.id)) }
+            .tap(sink = 0.98f, onLongClick = { hold = true }) { if (l.split && Nav.current is Route.Medicine) Nav.replace(Route.Medicine(med.id)) else Nav.push(Route.Medicine(med.id)) }
             .semantics { this.selected = selected }
             .softShadow(RoundedCornerShape(22.dp))
-            .background(p.card, RoundedCornerShape(22.dp))
-            .then(if (selected) Modifier.border(2.dp, p.pip, RoundedCornerShape(22.dp)) else Modifier)
+            .background(if (selected && l.split) p.pipWash else p.card, RoundedCornerShape(22.dp))
             .padding(start = 12.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -170,7 +167,7 @@ private fun MedCard(med: Medicine, selected: Boolean) {
                 if (info.low) Line("refill soon", body(12, 600, 1.3f, p.soft))
             }
         }
-        Icon(Ic.Next, p.soft, size = 20.dp)
+        if (!l.split) Icon(Ic.Next, p.soft, size = 20.dp)
     } }
 }
 

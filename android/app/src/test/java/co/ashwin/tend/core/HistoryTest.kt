@@ -23,7 +23,7 @@ class HistoryTest {
         ))
         assertEquals(6, all.size)
         assertEquals("2026-10-10T20:30", all.first().due)
-        assertEquals(Tally(1, 1, 2), tally(all))
+        assertEquals(Tally(1, 1, 3), tally(all))
         assertEquals(EntryStatus.Ahead, all.first().status)
     }
 
@@ -68,5 +68,29 @@ class HistoryTest {
         val odd = med.copy(name = "=Vitamin B, complex")
         val all = entries(listOf(odd), DEFAULT_ROUTINES, listOf(DoseLog("m", "2026-10-08T08:00", DoseStatus.Taken, 1.0, "2026-10-08T08:12")), Period("2026-10-08", "2026-10-08"), now)
         assertEquals("2026-10-08,08:00,\"'=Vitamin B, complex\",1 tablet,Taken,2026-10-08 08:12", historyCsv(listOf(odd), all).lines()[1])
+    }
+
+    @Test fun `doses nobody logged stay on Today, yesterday's included`() {
+        val logs = listOf(DoseLog("m", "2026-10-09T08:00", DoseStatus.Taken, 1.0, "2026-10-09T08:00"))
+        val at = local(2026, 10, 10, 11)
+        val t = today(listOf(med), DEFAULT_ROUTINES, logs, at)
+        assertEquals(listOf("2026-10-09T20:30", "2026-10-10T08:00"), t.missed.map { it.key })
+        assertTrue(t.past.isEmpty())
+        val start = Data(listOf(med), logs)
+        val o = takeOnTime(start, t.missed.flatMap { it.doses }, "All")!!
+        assertEquals("2 doses logged on time", o.message)
+        assertEquals(listOf("2026-10-09T20:30", "2026-10-10T08:00"), o.data.logs.takeLast(2).map { it.at })
+        assertEquals(8.0, o.data.meds[0].stock!!.count, 0.0)
+        assertEquals(start, o.undo(o.data))
+        assertTrue(today(listOf(med), DEFAULT_ROUTINES, o.data.logs, at).missed.isEmpty())
+    }
+
+    @Test fun `gaps read as ago, in, after and before`() {
+        assertEquals("40 min ago", fmtGap("2026-10-10T08:00", local(2026, 10, 10, 8, 40)))
+        assertEquals("in 1 h 10 min", fmtGap("2026-10-10T08:00", local(2026, 10, 10, 6, 50)))
+        assertEquals(null, fmtGap("2026-10-10T08:00", local(2026, 10, 10, 8, 3)))
+        assertEquals("47 min after", fmtDrift("2026-10-10T08:00", "2026-10-10T08:47"))
+        assertEquals("20 min before", fmtDrift("2026-10-10T08:00", "2026-10-10T07:40"))
+        assertEquals(null, fmtDrift("2026-10-10T08:00", "2026-10-10T08:10"))
     }
 }

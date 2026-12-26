@@ -1,5 +1,6 @@
 package co.ashwin.tend.core
 
+import java.time.Instant
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.text.DecimalFormat
@@ -80,6 +81,19 @@ fun doseLine(med: Medicine, withFood: Boolean = true, amount: Double? = null): S
     med.site?.let { parts += it }
     if (withFood) med.food?.let { parts += FOOD_TEXT.getValue(it) }
     return parts.joinToString(" · ")
+}
+
+fun minutesLate(due: String, now: Instant): Int = Math.floorDiv(java.time.Duration.between(dueDate(due), now).seconds, 60L).toInt()
+
+fun fmtGap(due: String, now: Instant): String? {
+    val m = minutesLate(due, now)
+    if (abs(m) < 5 || abs(m) >= 720) return null
+    return if (m > 0) "${fmtOffset(m)} ago" else "in ${fmtOffset(m)}"
+}
+
+fun fmtDrift(due: String, at: String): String? {
+    val m = minutesLate(due, dueDate(at))
+    return if (abs(m) < 15) null else "${fmtOffset(m)} ${if (m > 0) "after" else "before"}"
 }
 
 fun fmtOffset(min: Int): String {

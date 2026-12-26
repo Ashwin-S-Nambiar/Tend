@@ -78,6 +78,7 @@ import co.ashwin.tend.data.Repo
 import co.ashwin.tend.data.Theme
 import co.ashwin.tend.data.Travel
 import co.ashwin.tend.ui.Btn
+import co.ashwin.tend.ui.SheetAction
 import co.ashwin.tend.ui.CardBox
 import co.ashwin.tend.ui.Field
 import co.ashwin.tend.ui.H2
@@ -211,27 +212,28 @@ fun YouScreen(top: Dp) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = if (l.narrow) 12.dp else if (l.phone) 16.dp else 32.dp).padding(top = top + 8.dp, bottom = LocalBottom.current),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Column(Modifier.widthIn(max = 640.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+        Column(Modifier.widthIn(max = if (l.split) 1120.dp else 640.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             TitleRow("You")
-
+            val reminders: @Composable () -> Unit = {
             CardBox(padding = 12.dp) {
                 val on = perms.notify && perms.exact
                 androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Pip(if (on) Mood.Done else Mood.Nudge, size = 56.dp)
                     Column(Modifier.weight(1f)) {
-                        Line(if (on) "Reminders are on" else "Reminders", body(17, 700, 1.3f, p.ink), Modifier.semantics { heading() })
+                        Line(if (on) "Reminders are on" else "Reminders are off", body(17, 700, 1.3f, p.ink), Modifier.semantics { heading() })
                         Txt(
                             when {
-                                !perms.notify -> "Allow notifications to start."
-                                !perms.exact -> "Allow exact alarms so none run late."
-                                else -> "Again after 30 min if missed."
+                                !perms.notify -> "Let Tend notify you"
+                                !perms.exact -> "Exact alarms keep time"
+                                else -> "Again in 30 min if missed"
                             },
                             body(14, 400, 1.35f, p.soft),
                         )
                     }
+                    if (!on) Btn(if (perms.notify) "Allow" else "Turn on", small = true, label = if (perms.notify) "Allow exact alarms" else "Turn on reminders") {
+                        if (perms.notify) Permissions.exactAlarmSettings(context) else askNotify()
+                    }
                 }
-                if (!perms.notify) Btn("Turn on reminders", Modifier.fillMaxWidth(), icon = Ic.Bell) { askNotify() }
-                else if (!perms.exact) Btn("Allow exact alarms", Modifier.fillMaxWidth(), icon = Ic.Alarm) { Permissions.exactAlarmSettings(context) }
                 if (Permissions.needsAutostart && !perms.battery) {
                     Row(Ic.Phone, "Run in the background", "So reminders aren't stopped") {
                         Permissions.backgroundSettings(context)
@@ -265,12 +267,7 @@ fun YouScreen(top: Dp) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 H2("Look and sound")
                 CardBox(padding = 12.dp) {
-                    Label("Theme", Modifier.padding(start = 4.dp, top = 4.dp))
-                    Segmented(
-                        "Theme", s.settings.theme,
-                        listOf(Opt(Theme.System, "System"), Opt(Theme.Light, "Light"), Opt(Theme.Dark, "Night")),
-                        { t -> Repo.settings { it.copy(theme = t) } },
-                    )
+                    ThemeRow(s.settings.theme)
                     SwitchRow(
                         s.settings.sound, { v -> Repo.settings { it.copy(sound = v) } },
                         "In-app sounds", "A chime when you log",
@@ -278,9 +275,10 @@ fun YouScreen(top: Dp) {
                     )
                 }
             }
-
+            }
+            val keeping: @Composable () -> Unit = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                H2("Share and keep")
+                if (!l.split) H2("Share and keep")
                 CardBox(padding = 12.dp) {
                     Row(Ic.Card, "My medicines card", "A list for your doctor") { card = true }
                     Row(Ic.Calendar, "Add to calendar", "The next 30 days as alerts") { saveIcs.launch("tend.ics") }
@@ -300,9 +298,37 @@ fun YouScreen(top: Dp) {
                     Txt("Gabarito and Rethink Sans, both under the SIL Open Font License. Made by Ashwin.", body(14, 400, 1.5f, p.soft))
                 }
             }
+            }
+            if (l.split) androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(20.dp)) { reminders() }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(20.dp)) { keeping() }
+            } else {
+                reminders()
+                keeping()
+            }
         }
     }
     DoctorCard(card, { card = false }, active)
+}
+
+@Composable
+private fun ThemeRow(theme: Theme) {
+    val p = LocalPalette.current
+    var open by remember { mutableStateOf(false) }
+    val names = listOf(Theme.System to "System", Theme.Light to "Light", Theme.Dark to "Night")
+    androidx.compose.foundation.layout.Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(Modifier.size(40.dp).background(p.milk, RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) { Icon(Ic.Moon, p.ink, size = 20.dp) }
+        Column(Modifier.weight(1f)) {
+            Line("Theme", body(16, 600, 1.3f, p.ink))
+            Line(if (theme == Theme.System) "Follows this device" else if (theme == Theme.Light) "Always light" else "Always night", body(14, 400, 1.35f, p.soft))
+        }
+        Btn(names.first { it.first == theme }.second, kind = Kind.Soft, small = true, trailing = Ic.Down, label = "Theme, ${names.first { it.first == theme }.second}") { open = true }
+    }
+    GlassMenu(open, { open = false }, "Theme", names.map { (t, n) -> SheetAction(n, if (t == theme) Ic.Check else null) { Repo.settings { it.copy(theme = t) } } })
 }
 
 @Composable
