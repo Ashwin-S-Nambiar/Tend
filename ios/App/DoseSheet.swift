@@ -5,6 +5,8 @@ struct DoseSheet: View {
     @State private var key: String?
     @State private var off: Set<String> = []
     @State private var late = false
+    @State private var list: CGFloat = 330
+    @State private var foot: CGFloat = 150
     @State private var router = Router.shared
     @State private var store = Store.shared
     @Environment(\.dismiss) private var dismiss
@@ -46,10 +48,10 @@ struct DoseSheet: View {
                 }
                 .padding(24).frame(width: 460).fixedSize().presentationSizing(.fitted)
             } else {
-                ScrollView { doses.padding(.horizontal, 20).padding(.top, 26).padding(.bottom, 12) }
+                ScrollView { doses.padding(.horizontal, 20).padding(.top, 26).padding(.bottom, 12).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { list = $0 } }
                     .scrollBounceBehavior(.basedOnSize)
-                    .safeAreaBar(edge: .bottom) { actions(slot, pending, chosen).padding(.horizontal, 20).padding(.bottom, 8) }
-                    .presentationDetents(slot.doses.count > 3 ? [.large] : [.medium, .large])
+                    .safeAreaBar(edge: .bottom) { actions(slot, pending, chosen).padding(.horizontal, 20).padding(.bottom, 8).onGeometryChange(for: CGFloat.self) { $0.size.height } action: { foot = $0 } }
+                    .presentationDetents([.height(list + foot)])
                     .presentationDragIndicator(.visible)
             }
         }
@@ -126,7 +128,7 @@ struct DoseSheet: View {
                         Tile("Skip", .icSkip) { finish(skip(store.state.book, chosen, slot.label)) }.disabled(chosen.isEmpty)
                     }
                     if behind >= 60 {
-                        Text("Not sure about a late dose? Check the leaflet or ask your pharmacist.").font(.ui(13)).foregroundStyle(p.soft).multilineTextAlignment(.center).padding(.top, 2)
+                        Text("Late dose? Check the leaflet or ask your pharmacist.").font(.ui(13)).foregroundStyle(p.soft).multilineTextAlignment(.center).padding(.top, 2)
                     }
                 }
             }

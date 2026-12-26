@@ -58,7 +58,7 @@ struct RootView: View {
         }
         .modifier(Themed())
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-        .preferredColorScheme(first && !leaving ? (router.dusk ? .dark : .light) : scheme)
+        .preferredColorScheme(first && !leaving ? (router.dusk ? .dark : .light) : router.sky ? .dark : scheme)
         .task {
             await router.readPermission()
             while !Task.isCancelled {
@@ -263,6 +263,7 @@ struct Splash: View {
 }
 
 struct Shell: View {
+    @Environment(\.colorScheme) private var scheme
     @State private var router = Router.shared
     @State private var store = Store.shared
     @Environment(\.palette) private var p
@@ -292,7 +293,11 @@ struct Shell: View {
         .tabViewBottomAccessory(isEnabled: !roomy && tall != .compact && due != nil && router.page != .today) {
             if let due { DueBar(slot: due) }
         }
-        .overlay(alignment: .bottom) { ToastHost().padding(.bottom, roomy ? due != nil && router.page != .today ? 92 : 28 : 64) }
+        .overlay(alignment: .bottom) {
+            let night = t.night && router.page == .today
+            ToastHost().environment(\.palette, night ? .dark : p).environment(\.colorScheme, night ? .dark : scheme)
+                .padding(.bottom, roomy ? due != nil && router.page != .today ? 92 : 28 : 64)
+        }
         .sheet(item: $router.panel) { panel in
             switch panel {
             case .dose(let key): DoseSheet(due: key)

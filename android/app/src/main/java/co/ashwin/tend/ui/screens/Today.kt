@@ -309,7 +309,7 @@ private fun DueCard(
         if (n == 1) "Time for ${first?.name ?: "your medicine"}" else "Time for ${plural(n, "medicine")}"
     } else if (n == 1) first?.name ?: "1 medicine" else plural(n, "medicine")
     val meta = if (slot.state == GroupState.Snoozed && slot.until != null) "${slot.label} · snoozed to ${fmtTime(slot.until)}"
-    else fmtGap(slot.key, now)?.takeIf { hereSuffix(slot.key).isEmpty() }?.let { "${slot.label} · ${fmtTime(slot.key)} · $it" }
+    else fmtGap(slot.key, now)?.takeIf { !LocalLayout.current.narrow && hereSuffix(slot.key).isEmpty() }?.let { "${slot.label} · ${fmtTime(slot.key)} · $it" }
         ?: "${slot.label} · ${if (due) "due" else "at"} ${fmtTime(slot.key)}${hereSuffix(slot.key)}"
     val allTaken = taken
     val mood = when {
@@ -705,7 +705,7 @@ private fun Night(t: TodayModel, top: androidx.compose.ui.unit.Dp) {
                 verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
             ) {
                 Spacer(Modifier.weight(1f))
-                Pip(Mood.Sleep, Modifier.landing(Mood.Sleep, p), size = if (l.mode == Mode.Land) 120.dp else 176.dp, label = "Pip asleep", poke = true, palette = p)
+                Pip(Mood.Sleep, Modifier.landing(Mood.Sleep, p), size = if (l.mode == Mode.Land || l.heightDp < 640) 112.dp else 176.dp, label = "Pip asleep", poke = true, palette = p)
                 Line("All done for today", display(32, 800, 1.15f, p.ink).copy(textAlign = TextAlign.Center), Modifier.semantics { heading() })
                 Txt(
                     "${t.progress.done} of ${t.progress.total} logged." +
@@ -714,7 +714,11 @@ private fun Night(t: TodayModel, top: androidx.compose.ui.unit.Dp) {
                     body(17, 400, 1.45f, p.soft).copy(textAlign = TextAlign.Center),
                     Modifier.widthIn(max = 340.dp),
                 )
-                Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(
+                    Modifier.padding(top = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     t.missed.firstOrNull()?.let { m ->
                         val left = t.missed.sumOf { g -> g.doses.count { doseState(Repo.now.logs, it, nowKey(t.now)).pending } }
                         Btn("Log ${plural(left, "missed dose")}", kind = Kind.Ghost, background = p.night2) { Nav.open(Over.Dose(m.key)) }

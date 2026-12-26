@@ -82,7 +82,7 @@ extension Font {
 }
 
 extension View {
-    func oneLine(_ scale: CGFloat = 0.75) -> some View { lineLimit(1).minimumScaleFactor(scale).fixedSize(horizontal: false, vertical: true) }
+    func oneLine(_ scale: CGFloat = 0.75) -> some View { lineLimit(1).minimumScaleFactor(scale).fixedSize(horizontal: false, vertical: true).dynamicTypeSize(...DynamicTypeSize.xxLarge) }
 }
 
 func drawScene(_ ctx: inout GraphicsContext, _ size: CGSize, _ scene: DayScene, _ p: Palette, drift: Double = 0) {

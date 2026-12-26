@@ -63,6 +63,7 @@ final class Router {
     var toast: Toast?
     var now = Clock.now()
     var dusk = false
+    var sky = false
     var landed = false
     @ObservationIgnored var stage: (rect: CGRect, mood: Mood)?
     var stageDark = false

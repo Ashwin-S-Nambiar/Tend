@@ -80,6 +80,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.onKeyEvent
@@ -91,6 +92,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -137,6 +139,12 @@ fun animatePalette(target: Palette): Palette {
 }
 
 @Composable
+fun blend(on: Boolean, yes: Color, no: Color, ms: Int = 150): Color {
+    val f by animateFloatAsState(if (on) 1f else 0f, tween(ms), label = "blend")
+    return lerp(no, yes, f)
+}
+
+@Composable
 fun isDark(): Boolean {
     val theme = rememberStored().settings.theme
     val system = isSystemInDarkTheme()
@@ -170,6 +178,7 @@ fun TendRoot(reduced: Boolean, splash: Boolean, onSplashDone: () -> Unit, setBar
                 LocalLayout provides layout,
                 LocalOverlays provides overlays,
                 LocalWide provides layout.dialogs,
+                LocalDensity provides Density(LocalDensity.current.density, LocalDensity.current.fontScale.coerceAtMost(if (layout.narrow) 1.15f else 1.3f)),
             ) {
                 val keys = remember { FocusRequester() }
                 val page = rememberLayerBackdrop()
@@ -310,11 +319,12 @@ private fun Screens(layout: Layout, top: Dp) {
         key to route,
         transitionSpec = {
             val dir = Nav.direction
-            when {
+            val move = when {
                 reduced || dir == 0 -> fadeIn(tween(180)) togetherWith fadeOut(tween(120))
                 else -> (slideInHorizontally(tween(320, easing = Drawer)) { it * dir / 3 } + fadeIn(tween(220))) togetherWith
                     (slideOutHorizontally(tween(260, easing = Drawer)) { -it * dir / 6 } + fadeOut(tween(160)))
             }
+            move using null
         },
         contentKey = { it.first },
         label = "screens",
@@ -437,8 +447,8 @@ private fun TabBar() {
 private fun TabItem(t: Tab, modifier: Modifier, slim: Boolean = false, pill: Boolean = false) {
     val p = LocalPalette.current
     val on = Nav.tab == t
-    val fg by animateColorAsState(if (on) p.pipInk else p.ink, tween(150), label = "tabfg")
-    val bg by animateColorAsState(if (on && pill) p.pipWash else Color.Transparent, tween(150), label = "tabbg")
+    val fg = blend(on, p.pipInk, p.ink, 150)
+    val bg = blend(on && pill, p.pipWash, Color.Transparent, 150)
     Column(
         modifier
             .height(56.dp)

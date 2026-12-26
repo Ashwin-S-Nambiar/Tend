@@ -126,7 +126,7 @@ private struct Named<Content: View>: View {
     init(_ title: String, @ViewBuilder content: () -> Content) { (self.title, self.content) = (title, content()) }
 
     var body: some View {
-        Section { content } header: { Text(title).font(.display(16, .bold)).foregroundStyle(p.soft).textCase(nil) }
+        Section { content } header: { Text(title).font(.display(16, .bold)).foregroundStyle(p.soft).textCase(nil).oneLine() }
     }
 }
 
@@ -453,7 +453,7 @@ private struct ScheduleFields: View {
                     })).tint(p.pipDeep).oneLine()
                 }
             }
-        } header: { Text("Reminders").font(.display(16, .bold)).foregroundStyle(p.soft).textCase(nil) } footer: {
+        } header: { Text("Reminders").font(.display(16, .bold)).foregroundStyle(p.soft).textCase(nil).oneLine() } footer: {
             Text("Meal and sleep times are shared by all your medicines.").font(.ui(13))
         }
     }
@@ -588,6 +588,6 @@ private struct ReviewFields: View {
                     .buttonStyle(.plain).accessibilityLabel(c.name).accessibilityAddTraits(on ? .isSelected : [])
                 }
             }
-        } header: { Text("How it looks").font(.display(16, .bold)).foregroundStyle(p.soft).textCase(nil) }
+        } header: { Text("How it looks").font(.display(16, .bold)).foregroundStyle(p.soft).textCase(nil).oneLine() }
     }
 }

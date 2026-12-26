@@ -45,10 +45,10 @@ struct YouView: View {
 
     @ViewBuilder private func reminders(_ s: Settings) -> some View {
                     Section {
-                        HStack(spacing: 14) {
-                            Pip(router.allowed ? .done : .nudge, size: 58, poke: true)
+                        HStack(spacing: 10) {
+                            Pip(router.allowed ? .done : .nudge, size: 52, poke: true)
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(router.allowed ? "Reminders are on" : "Reminders are off").font(.display(19, .bold)).oneLine()
+                                Text(router.allowed ? "Reminders are on" : "Reminders are off").font(.display(18, .bold)).oneLine(0.6)
                                 Text(router.allowed ? "Again after 30 min if missed" : "Let Tend notify you").font(.ui(14)).foregroundStyle(p.soft).oneLine()
                             }
                             if !router.allowed {
@@ -94,7 +94,7 @@ struct YouView: View {
                     } header: { header("About") }
     }
 
-    private func header(_ t: String) -> some View { Text(t).font(.display(16, .bold)).foregroundStyle(p.soft).textCase(nil) }
+    private func header(_ t: String) -> some View { Text(t).font(.display(16, .bold)).foregroundStyle(p.soft).textCase(nil).oneLine() }
 
     private func toggle(_ title: String, _ hint: String, _ icon: ImageResource, _ on: Binding<Bool>) -> some View {
         Toggle(isOn: on) { line(title, hint, icon) }.tint(p.pipDeep)
@@ -138,7 +138,7 @@ private struct NameRow: View {
             }
             TextField("Add", text: $name).focused($typing).multilineTextAlignment(.trailing).font(.ui(17)).foregroundStyle(p.pipInk)
                 .textContentType(.givenName).textInputAutocapitalization(.words).submitLabel(.done).frame(minWidth: 70, minHeight: 44)
-                .accessibilityLabel("Your name")
+                .accessibilityLabel("Your name").dynamicTypeSize(...DynamicTypeSize.xxLarge)
         }
         .contentShape(.rect).onTapGesture { typing = true }
         .onChange(of: typing) { if !typing { save() } }
@@ -216,7 +216,7 @@ struct MealTimes: View {
             Group {
                 Section {
                     ForEach(RoutineId.allCases) { row($0, weekend: false) }
-                } header: { Text(split ? "Weekdays" : "Every day").font(.display(16, .bold)).foregroundStyle(p.soft) } footer: {
+                } header: { Text(split ? "Weekdays" : "Every day").font(.display(16, .bold)).foregroundStyle(p.soft).oneLine() } footer: {
                     Text("Shared by every medicine linked to a meal, waking or bedtime. Fixed clock times stay put.").font(.ui(13)).foregroundStyle(p.soft)
                 }
                 Section {

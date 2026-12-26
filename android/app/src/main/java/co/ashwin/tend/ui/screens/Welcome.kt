@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.toSize
 import co.ashwin.tend.core.tidyName
+import co.ashwin.tend.ui.blend
 import co.ashwin.tend.ui.Palette
 import co.ashwin.tend.core.Scene
 import co.ashwin.tend.ui.Stage
@@ -44,7 +45,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
@@ -650,7 +650,7 @@ private fun Preview(done: Boolean, onTaken: () -> Unit) {
 @Composable
 private fun Permission(icon: Ic, title: String, hint: String, done: Boolean, onClick: () -> Unit) {
     val p = LocalPalette.current
-    val tile by animateColorAsState(if (done) Color.Transparent else p.card, tween(240), label = "perm")
+    val tile = blend(done, Color.Transparent, p.card, 240)
     Row(
         Modifier.fillMaxWidth().background(p.milk, RoundedCornerShape(18.dp)).padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -674,7 +674,7 @@ private fun NameField(value: String, onChange: (String) -> Unit, onFocus: (Boole
     val focused by source.collectIsFocusedAsState()
     val focus = LocalFocusManager.current
     LaunchedEffect(focused) { onFocus(focused) }
-    val ring by animateColorAsState(if (focused) p.pip else p.pip.copy(alpha = 0f), tween(160), label = "ring")
+    val ring = blend(focused, p.pip, p.pip.copy(alpha = 0f), 160)
     BasicTextField(
         value,
         { onChange(it.take(40)) },

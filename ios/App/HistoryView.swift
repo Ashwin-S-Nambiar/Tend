@@ -174,7 +174,7 @@ private struct HistoryList: View {
                         VStack(spacing: 6) {
                             Text(fmtDay(key, "EEE")).font(.ui(13, d.today ? .bold : .medium)).foregroundStyle(d.today ? p.ink : p.soft).oneLine()
                             Ring(day: d).frame(maxWidth: 46)
-                            Text(fmtDay(key, "d")).font(.ui(13)).foregroundStyle(p.soft)
+                            Text(fmtDay(key, "d")).font(.ui(13)).foregroundStyle(p.soft).oneLine()
                         }
                     }
                 }
@@ -268,7 +268,7 @@ private struct HistoryList: View {
                     }
                     .buttonStyle(.plain).listRowBackground(p.card)
                 }
-            } header: { Text("By medicine").font(.display(16, .bold)).foregroundStyle(p.soft) }
+            } header: { Text("By medicine").font(.display(16, .bold)).foregroundStyle(p.soft).oneLine() }
         }
     }
 }
@@ -395,7 +395,7 @@ struct DayPage: View {
                     .foregroundStyle(p.soft)
                 }
             }
-            if !prn.isEmpty { Section { ForEach(prn) { EntryRow(entry: $0, editing: $editing) } } header: { Text("When needed").font(.display(16, .bold)).foregroundStyle(p.soft) } }
+            if !prn.isEmpty { Section { ForEach(prn) { EntryRow(entry: $0, editing: $editing) } } header: { Text("When needed").font(.display(16, .bold)).foregroundStyle(p.soft).oneLine() } }
             if list.contains(where: { $0.status == .missed }) {
                 Text("Tap a dose to say what happened.").font(.ui(14)).foregroundStyle(p.soft).frame(maxWidth: .infinity).listRowBackground(Color.clear)
             }

@@ -262,6 +262,7 @@ struct AllDoneCard: View {
 
 struct NightView: View {
     var t: TodayModel
+    @Environment(\.roomy) private var roomy
 
     var body: some View {
         ScrollView {
@@ -270,9 +271,9 @@ struct NightView: View {
                 Text("All done for today").font(.display(32, relativeTo: .largeTitle)).oneLine().accessibilityAddTraits(.isHeader)
                 Text("\(t.progress.done) of \(t.progress.total) logged. \(upNext(t) ?? "") Sleep well.")
                     .foregroundStyle(Palette.dark.soft).multilineTextAlignment(.center).frame(maxWidth: 330)
-                HStack(spacing: 10) {
-                    if let first = t.missed.first { Quiet("Log \(plural(t.missed.reduce(0) { $0 + Store.shared.open($1, at: t.now).count }, "missed dose"))", wide: false) { Router.shared.show(.dose(first.key)) } }
-                    Quiet("See tomorrow", wide: false) { Router.shared.show(.dose("next")) }
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) { choices }
+                    VStack(spacing: 10) { choices }
                 }
                 .padding(.top, 8)
             }
@@ -281,7 +282,19 @@ struct NightView: View {
         .night()
         .background { SceneArt(scene: .night).environment(\.palette, .dark).ignoresSafeArea() }
         .toolbarColorScheme(.dark, for: .navigationBar, .tabBar)
-        .onAppear { Feels.sound(.night) }
+        .onAppear {
+            Feels.sound(.night)
+            Router.shared.sky = roomy
+        }
+        .onChange(of: roomy) { Router.shared.sky = roomy }
+        .onDisappear { Router.shared.sky = false }
+    }
+
+    @ViewBuilder private var choices: some View {
+        if let first = t.missed.first {
+            Quiet("Log \(plural(t.missed.reduce(0) { $0 + Store.shared.open($1, at: t.now).count }, "missed dose"))", wide: false) { Router.shared.show(.dose(first.key)) }
+        }
+        Quiet("See tomorrow", wide: false) { Router.shared.show(.dose("next")) }
     }
 }
 

@@ -2,7 +2,6 @@ package co.ashwin.tend.ui
 
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.layout.Layout
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -275,7 +274,7 @@ fun Label(text: String, modifier: Modifier = Modifier, color: Color = LocalPalet
 @Composable
 fun SwitchRow(on: Boolean, onChange: (Boolean) -> Unit, label: String, hint: String? = null, icon: Ic? = null) {
     val p = LocalPalette.current
-    val track by animateColorAsState(if (on) p.pipDeep else p.lineStrong, tween(200), label = "track")
+    val track = blend(on, p.pipDeep, p.lineStrong, 200)
     val x by animateDpAsState(if (on) 20.dp else 0.dp, spring(dampingRatio = 0.78f, stiffness = 520f), label = "knob")
     Row(
         Modifier
@@ -337,8 +336,8 @@ fun <T> Segmented(
         ) {
             options.forEach { o ->
                 val on = o.value == value
-                val bg by animateColorAsState(if (on) p.pipWash else tone, tween(150), label = "seg")
-                val fg by animateColorAsState(if (on) p.pipInk else p.ink, tween(150), label = "segfg")
+                val bg = blend(on, p.pipWash, tone, 150)
+                val fg = blend(on, p.pipInk, p.ink, 150)
                 Box(
                     Modifier
                         .heightIn(min = minH)
@@ -377,7 +376,7 @@ fun <T> Segmented(
     ) {
         options.forEachIndexed { i, o ->
             val on = i == index
-            val fg by animateColorAsState(if (on) p.ink else p.soft, tween(150), label = "fg")
+            val fg = blend(on, p.ink, p.soft, 150)
             Box(
                 Modifier
                     .weight(1f)
@@ -404,8 +403,8 @@ fun <T> Chips(label: String, values: List<T>, options: List<Opt<T>>, onChange: (
     ) {
         options.forEach { o ->
             val on = o.value in values
-            val bg by animateColorAsState(if (on) p.pipWash else p.milk, tween(150), label = "chip")
-            val fg by animateColorAsState(if (on) p.pipInk else p.ink, tween(150), label = "chipfg")
+            val bg = blend(on, p.pipWash, p.milk, 150)
+            val fg = blend(on, p.pipInk, p.ink, 150)
             Box(
                 Modifier
                     .heightIn(min = 44.dp)
@@ -503,7 +502,7 @@ fun Field(
             into.bringIntoView()
         }
     }
-    val ring by animateColorAsState(if (focused) p.pip else p.line, tween(160), label = "ring")
+    val ring = blend(focused, p.pip, p.line, 160)
     Column(modifier.bringIntoViewRequester(into), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         label?.let { Label(it) }
         Row(

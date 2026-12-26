@@ -1,10 +1,9 @@
 package co.ashwin.tend.ui.screens
 
+import co.ashwin.tend.ui.LocalLayout
 import co.ashwin.tend.ui.edge
 import co.ashwin.tend.ui.softShadow
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -141,7 +140,7 @@ fun DoseSheet(due: String, onDone: () -> Unit) {
                         }
                     }
                     if (behind >= 60) Txt(
-                        "Not sure about a late dose? Check the leaflet or ask your pharmacist.",
+                        "Late dose? Check the leaflet or ask your pharmacist.",
                         body(13, 400, 1.4f, p.soft).copy(textAlign = TextAlign.Center), Modifier.fillMaxWidth(),
                     )
                     TimeSheet(
@@ -207,6 +206,7 @@ fun DoseSheet(due: String, onDone: () -> Unit) {
 @Composable
 private fun Head(slot: Slot) {
     val p = LocalPalette.current
+    val narrow = LocalLayout.current.narrow
     val s = rememberStored()
     val n = slot.doses.size
     val first = medById(s.meds, slot.doses.first().medId)
@@ -221,12 +221,12 @@ private fun Head(slot: Slot) {
                 slot.state == GroupState.Due -> Mood.Due
                 else -> Mood.Idle
             },
-            size = 76.dp,
+            size = if (narrow) 56.dp else 76.dp,
             poke = true,
         )
         Column(Modifier.weight(1f)) {
             Line(
-                "${slot.label} · ${if (slot.state == GroupState.Upcoming) "at" else "due"} ${fmtTime(slot.key)}${if (whenText == "today") fmtGap(slot.key, now)?.let { " · $it" } ?: "" else ", $whenText"}",
+                "${slot.label} · ${if (slot.state == GroupState.Upcoming) "at" else "due"} ${fmtTime(slot.key)}${if (whenText == "today") fmtGap(slot.key, now)?.takeIf { !narrow }?.let { " · $it" } ?: "" else ", $whenText"}",
                 display(14, 700, 1.25f, p.pipInk),
             )
             Line(
