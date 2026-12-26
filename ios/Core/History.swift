@@ -49,7 +49,7 @@ func entries(_ meds: [Medicine], _ routines: [Routine], _ logs: [DoseLog], _ per
             let status: EntryStatus = switch log?.status {
             case .taken: .taken
             case .skipped: .skipped
-            default: d.due > nk || day == dueDay(nk) ? .ahead : .missed
+            default: d.due > nk || day == dueDay(nk) && minutesLate(d.due, now) < 120 ? .ahead : .missed
             }
             out.append(LogEntry(medId: d.medId, name: med.name, due: d.due, routine: d.routine, amount: log?.amount ?? d.amount ?? med.amount, at: log?.at, status: status, prn: false))
         }

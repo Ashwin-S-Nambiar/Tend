@@ -13,6 +13,7 @@ struct Editor: View {
     @State private var leaving = false
     @State private var store = Store.shared
     @State private var typing = false
+    @Environment(\.roomy) private var roomy
     @Environment(\.dismiss) private var dismiss
     @Environment(\.palette) private var p
     private let first: Draft
@@ -50,7 +51,8 @@ struct Editor: View {
                 }
         }
         .interactiveDismissDisabled(d != first)
-        .presentationDetents([.large]).presentationBackground(p.milk)
+        .frame(idealWidth: roomy ? 620 : nil, idealHeight: roomy ? 840 : nil)
+        .presentationDetents([.large]).presentationSizing(.fitted).presentationBackground(p.milk)
         .modifier(Themed())
     }
 
@@ -59,8 +61,8 @@ struct Editor: View {
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in typing = true }
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in typing = false }
             .scrollContentBackground(.hidden).background(p.milk)
-            .contentMargins(.horizontal, 16, for: .scrollContent).contentMargins(.top, 8, for: .scrollContent)
-            .scrollDismissesKeyboard(.interactively)
+            .modifier(ListSides()).contentMargins(.top, 8, for: .scrollContent)
+            .scrollDismissesKeyboard(.interactively).scrollEdgeEffectStyle(.hard, for: .bottom)
             .navigationTitle(title).navigationSubtitle("Step \(step + 1) of 3").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItemGroup(placement: .keyboard) {
@@ -71,9 +73,9 @@ struct Editor: View {
             .safeAreaBar(edge: .bottom) {
                 VStack(spacing: 8) {
                     if tried, let problem { Text(problem).font(.ui(15, .semibold)).foregroundStyle(p.danger).oneLine().transition(.opacity) }
-                    Primary(step == 0 ? "Schedule" : step == 1 ? "Review" : prev == nil ? "Add medicine" : "Save changes", icon: step == 2 ? "checkmark" : nil) { next(step, problem) }
+                    Primary(step == 0 ? "Schedule" : step == 1 ? "Review" : prev == nil ? "Add medicine" : "Save changes", icon: step == 2 ? "checkmark" : nil) { next(step, problem) }.frame(maxWidth: roomy ? 340 : .infinity)
                 }
-                .padding(.horizontal, 20).padding(.bottom, 8).column()
+                .padding(.horizontal, 20).padding(.bottom, roomy ? 20 : 8).column()
                 .opacity(typing ? 0 : 1).allowsHitTesting(!typing).accessibilityHidden(typing)
             }
             .animation(.smooth(duration: 0.25), value: typing)
@@ -186,7 +188,7 @@ private struct MedicineFields: View {
         }
         Named("Dose") {
             if d.insulin {
-                Text("Units come next, with your meal or set times.").font(.ui(15)).foregroundStyle(p.pipInk)
+                Text("You set the units on the next step.").font(.ui(15)).foregroundStyle(p.pipInk)
             } else if d.form == .cream {
                 TextField("Thin layer, or fingertip units", text: $d.instructions).accessibilityLabel(f.amount)
             } else {

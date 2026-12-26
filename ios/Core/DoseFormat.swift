@@ -53,6 +53,19 @@ func doseLine(_ med: Medicine, food: Bool = true, amount: Double? = nil) -> Stri
     return parts.joined(separator: " · ")
 }
 
+func minutesLate(_ due: String, _ now: Date) -> Int { Int((now.timeIntervalSince(dueDate(due)) / 60).rounded(.down)) }
+
+func fmtGap(_ due: String, _ now: Date) -> String? {
+    let m = minutesLate(due, now)
+    if abs(m) < 5 || abs(m) >= 720 { return nil }
+    return m > 0 ? "\(fmtOffset(m)) ago" : "in \(fmtOffset(m))"
+}
+
+func fmtDrift(_ due: String, _ at: String) -> String? {
+    let m = minutesLate(due, dueDate(at))
+    return abs(m) < 15 ? nil : "\(fmtOffset(m)) \(m > 0 ? "after" : "before")"
+}
+
 func fmtOffset(_ min: Int) -> String {
     let m = abs(min)
     if m < 60 { return "\(m) min" }

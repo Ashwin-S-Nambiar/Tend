@@ -51,6 +51,29 @@ private let metformin = with { $0.id = "m"; $0.name = "Metformin"; $0.schedule =
         #expect(dosesOn([m], routines, day).count == count)
     }
 
+    @Test func `doses nobody logged stay on Today, yesterday's included`() {
+        let logs = [DoseLog(medId: "m", due: "2026-10-16T08:00", status: .taken, at: "2026-10-16T08:00")]
+        let t = TodayModel(meds: [metformin], routines: routines, logs: logs, now: local(2026, 10, 17, 11))
+        #expect(t.missed.map(\.key) == ["2026-10-16T20:30", "2026-10-17T08:00"])
+        #expect(t.past.isEmpty)
+        let book = Book(meds: [metformin], logs: logs)
+        let o = takeOnTime(book, t.missed.flatMap(\.doses), "All")!
+        #expect(o.message == "2 doses logged on time")
+        #expect(o.book.logs.suffix(2).map(\.at) == ["2026-10-16T20:30", "2026-10-17T08:00"])
+        #expect(o.book.meds[0].stock?.count == 12)
+        #expect(o.undo(o.book) == book)
+        #expect(TodayModel(meds: [metformin], routines: routines, logs: o.book.logs, now: local(2026, 10, 17, 11)).missed.isEmpty)
+    }
+
+    @Test func `gaps read as ago, in, after and before`() {
+        #expect(fmtGap("2026-10-17T08:00", local(2026, 10, 17, 8, 40)) == "40 min ago")
+        #expect(fmtGap("2026-10-17T08:00", local(2026, 10, 17, 6, 50)) == "in 1 h 10 min")
+        #expect(fmtGap("2026-10-17T08:00", local(2026, 10, 17, 8, 3)) == nil)
+        #expect(fmtDrift("2026-10-17T08:00", "2026-10-17T08:47") == "47 min after")
+        #expect(fmtDrift("2026-10-17T08:00", "2026-10-17T07:40") == "20 min before")
+        #expect(fmtDrift("2026-10-17T08:00", "2026-10-17T08:10") == nil)
+    }
+
     @Test func `a group moves from upcoming to due to not logged`() {
         let g = groupsOn([metformin], routines, "2026-10-17")
         #expect(groupState(g[0], [], local(2026, 10, 17, 7, 59), next: g[1]) == .upcoming)
@@ -187,7 +210,7 @@ private let metformin = with { $0.id = "m"; $0.name = "Metformin"; $0.schedule =
         let all = entries([metformin, asNeeded], routines, logs, Period(from: "2026-10-08", to: "2026-10-10"), now)
         let t = Tally(all)
         #expect(all.first?.status == .ahead)
-        #expect((t.taken, t.skipped, t.missed) == (2, 1, 2))
+        #expect((t.taken, t.skipped, t.missed) == (2, 1, 3))
         #expect(all.contains { $0.prn })
         #expect(all.first { $0.due == "2026-10-09T09:15" }?.amount == 2)
     }

@@ -147,21 +147,33 @@ struct Shell: View {
     @State private var router = Router.shared
     @State private var store = Store.shared
     @Environment(\.palette) private var p
+    @Environment(\.horizontalSizeClass) private var size
+    @Environment(\.verticalSizeClass) private var tall
 
     var body: some View {
+        let roomy = size == .regular
         let t = store.today(at: router.now)
         let due = t.focus.flatMap { $0.isDue ? $0 : nil }
         TabView(selection: $router.page) {
             ForEach(Page.allCases) { page in
-                Tab(page.rawValue, systemImage: page.icon, value: page) { screen(page, t) }
+                Tab(page.rawValue, systemImage: page.icon, value: page) {
+                    screen(page, t)
+                        .safeAreaInset(edge: .bottom) {
+                            if roomy, page != .today, let due {
+                                DueBar(slot: due, solid: true).frame(width: 400, height: 64).glassEffect(.regular, in: .capsule).padding(.bottom, 12)
+                                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                            }
+                        }
+                        .animation(.smooth(duration: 0.35), value: due?.key)
+                }
             }
         }
-        .tabViewStyle(.sidebarAdaptable)
+        .tabViewStyle(.tabBarOnly)
         .tabBarMinimizeBehavior(.onScrollDown)
-        .tabViewBottomAccessory(isEnabled: due != nil && router.page != .today) {
+        .tabViewBottomAccessory(isEnabled: !roomy && tall != .compact && due != nil && router.page != .today) {
             if let due { DueBar(slot: due) }
         }
-        .overlay(alignment: .bottom) { ToastHost().padding(.bottom, 64) }
+        .overlay(alignment: .bottom) { ToastHost().padding(.bottom, roomy ? due != nil && router.page != .today ? 92 : 28 : 64) }
         .sheet(item: $router.panel) { panel in
             switch panel {
             case .dose(let key): DoseSheet(due: key)
@@ -170,6 +182,7 @@ struct Shell: View {
             }
         }
         .sensoryFeedback(.selection, trigger: router.page)
+        .environment(\.roomy, roomy)
     }
 
     @ViewBuilder private func screen(_ page: Page, _ t: TodayModel) -> some View {
@@ -184,6 +197,7 @@ struct Shell: View {
 
 struct DueBar: View {
     var slot: Slot
+    var solid = false
     @State private var router = Router.shared
     @Environment(\.palette) private var p
 
@@ -199,9 +213,13 @@ struct DueBar: View {
                 .frame(maxWidth: .infinity, alignment: .leading).contentShape(.rect)
             }
             .buttonStyle(.plain)
-            Button(takeLabel(open.count)) { router.act(take(Store.shared.state.book, open, slot.label)) }
-                .font(.display(15, .bold)).foregroundStyle(p.pipInk).buttonStyle(.plain).frame(minWidth: 60, minHeight: 44).oneLine()
+            let take = Button(takeLabel(open.count)) { router.act(Tend.take(Store.shared.state.book, open, slot.label)) }.font(.display(15, .bold)).oneLine()
+            if solid {
+                take.foregroundStyle(p.onPip).buttonStyle(.glassProminent).buttonBorderShape(.capsule).controlSize(.large).tint(p.pipDeep)
+            } else {
+                take.foregroundStyle(p.pipInk).buttonStyle(.plain).frame(minWidth: 60, minHeight: 44)
+            }
         }
-        .padding(.horizontal, 14)
+        .padding(.leading, 14).padding(.trailing, solid ? 8 : 14)
     }
 }

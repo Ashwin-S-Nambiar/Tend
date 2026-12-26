@@ -55,16 +55,17 @@ struct Primary: View {
     var title: String
     var icon: String?
     var wide = true
+    var least: CGFloat?
     var action: () -> Void
     @Environment(\.palette) private var p
 
-    init(_ title: String, icon: String? = nil, wide: Bool = true, action: @escaping () -> Void) {
-        (self.title, self.icon, self.wide, self.action) = (title, icon, wide, action)
+    init(_ title: String, icon: String? = nil, wide: Bool = true, least: CGFloat? = nil, action: @escaping () -> Void) {
+        (self.title, self.icon, self.wide, self.least, self.action) = (title, icon, wide, least, action)
     }
 
     var body: some View {
         Button(action: action) {
-            label(title, icon).foregroundStyle(p.onPip).frame(maxWidth: wide ? .infinity : nil, minHeight: 34).padding(.horizontal, 4)
+            label(title, icon).foregroundStyle(p.onPip).frame(minWidth: wide ? nil : least, maxWidth: wide ? .infinity : nil, minHeight: 34).padding(.horizontal, 4)
         }
         .buttonStyle(.glassProminent).buttonBorderShape(.capsule).tint(p.pipDeep)
     }
@@ -74,16 +75,17 @@ struct Quiet: View {
     var title: String
     var icon: String?
     var wide = true
+    var least: CGFloat?
     var action: () -> Void
     @Environment(\.palette) private var p
 
-    init(_ title: String, icon: String? = nil, wide: Bool = true, action: @escaping () -> Void) {
-        (self.title, self.icon, self.wide, self.action) = (title, icon, wide, action)
+    init(_ title: String, icon: String? = nil, wide: Bool = true, least: CGFloat? = nil, action: @escaping () -> Void) {
+        (self.title, self.icon, self.wide, self.least, self.action) = (title, icon, wide, least, action)
     }
 
     var body: some View {
         Button(action: action) {
-            label(title, icon).foregroundStyle(p.ink).frame(maxWidth: wide ? .infinity : nil, minHeight: 34).padding(.horizontal, 4)
+            label(title, icon).foregroundStyle(p.ink).frame(minWidth: wide ? nil : least, maxWidth: wide ? .infinity : nil, minHeight: 34).padding(.horizontal, 4)
         }
         .buttonStyle(.glass).buttonBorderShape(.capsule)
     }
@@ -169,10 +171,10 @@ struct TimePicker: View {
 
     private var hint: String {
         let when = relDay(day)
-        let head = "Logged as taken at \(fmtTime(time))\(when.first?.isNumber == true ? " on \(when)" : " \(when)")"
+        let head = "\(fmtTime(time))\(when.first?.isNumber == true ? " on \(when)" : " \(when)")"
         guard let due else { return head + "." }
         let gap = toMin(time) - toMin(dueTime(due))
-        return head + (gap == 0 ? ", right when it was due." : ", \(fmtOffset(gap)) \(gap < 0 ? "before" : "after") it was due.")
+        return head + (gap == 0 ? ", when it was due." : ", \(fmtOffset(gap)) \(gap < 0 ? "before" : "after") due.")
     }
 
     var body: some View {
@@ -219,15 +221,21 @@ func date(of key: String) -> Date {
 
 private struct Fitted: ViewModifier {
     @State private var height: CGFloat = 320
-    @Environment(\.palette) private var p
+    @Environment(\.roomy) private var roomy
 
     func body(content: Content) -> some View {
-        content.fixedSize(horizontal: false, vertical: true)
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
-            .presentationDetents([.height(height)])
-            .presentationDragIndicator(.visible)
-            .modifier(Frosted())
-            .modifier(Themed())
+        Group {
+            if roomy {
+                content.frame(width: 440).fixedSize().presentationSizing(.fitted)
+            } else {
+                content.fixedSize(horizontal: false, vertical: true)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+                    .presentationDetents([.height(height)])
+                    .presentationDragIndicator(.visible)
+            }
+        }
+        .modifier(Frosted())
+        .modifier(Themed())
     }
 }
 
@@ -239,12 +247,90 @@ struct Frosted: ViewModifier {
     }
 }
 
+extension EnvironmentValues {
+    @Entry var roomy = false
+}
+
 extension View {
     func fitted() -> some View { modifier(Fitted()) }
 
     func night() -> some View { environment(\.colorScheme, .dark).environment(\.palette, .dark).foregroundStyle(Palette.dark.ink) }
 
+    func page(_ title: String, _ subtitle: String? = nil) -> some View { modifier(PageTitle(title: title, subtitle: subtitle)) }
+
+    func gutters(_ cap: CGFloat = 720) -> some View { modifier(Gutters(cap: cap)) }
+
     func column(_ width: CGFloat = 640) -> some View { frame(maxWidth: width).frame(maxWidth: .infinity) }
+}
+
+private struct PageTitle: ViewModifier {
+    var title: String
+    var subtitle: String?
+    @Environment(\.palette) private var p
+    @Environment(\.roomy) private var roomy
+
+    func body(content: Content) -> some View {
+        if roomy {
+            content.navigationTitle(title).toolbarTitleDisplayMode(.inline).toolbar {
+                ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) }.sharedBackgroundVisibility(.hidden)
+                ToolbarItem(placement: .topBarLeading) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        head(26)
+                        if let subtitle { Text(subtitle).font(.ui(13, .medium)).foregroundStyle(p.soft).oneLine() }
+                    }
+                    .fixedSize().padding(.leading, 6)
+                }
+                .sharedBackgroundVisibility(.hidden)
+            }
+        } else if let subtitle {
+            content.navigationTitle(title).toolbarTitleDisplayMode(.inlineLarge).toolbar {
+                ToolbarItem(placement: .largeTitle) {
+                    VStack(alignment: .leading, spacing: -2) {
+                        head(27)
+                        Text(subtitle).font(.ui(13, .medium)).foregroundStyle(p.soft).oneLine()
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+        } else {
+            content.navigationTitle(title).toolbarTitleDisplayMode(.inlineLarge)
+        }
+    }
+
+    private func head(_ size: CGFloat) -> some View {
+        Text(title).font(.display(size, .heavy)).foregroundStyle(p.ink).oneLine().accessibilityAddTraits(.isHeader)
+    }
+}
+
+struct TopInset: ViewModifier {
+    var on: Bool
+    var rest: CGFloat = 0
+    var lift: CGFloat = 28
+    @State private var scrolled = false
+
+    func body(content: Content) -> some View {
+        content.contentMargins(.top, on ? -lift : rest, for: .scrollContent)
+            .scrollEdgeEffectHidden(on && !scrolled, for: .top)
+            .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 6 } action: { scrolled = $1 }
+    }
+}
+
+struct ListSides: ViewModifier {
+    @Environment(\.verticalSizeClass) private var tall
+
+    func body(content: Content) -> some View {
+        content.contentMargins(.horizontal, tall == .compact ? nil : 16, for: .scrollContent)
+    }
+}
+
+private struct Gutters: ViewModifier {
+    var cap: CGFloat
+    @State private var width: CGFloat = 390
+
+    func body(content: Content) -> some View {
+        content.contentMargins(.horizontal, max(16, (width - cap) / 2), for: .scrollContent)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+    }
 }
 
 struct ToastHost: View {

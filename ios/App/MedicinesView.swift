@@ -10,19 +10,20 @@ struct MedicinesView: View {
     private var wide: Bool { width > 860 }
 
     var body: some View {
-        HStack(spacing: 0) {
-            NavigationStack(path: wide ? .constant([]) : $router.medicines) {
+        NavigationStack(path: wide ? .constant([]) : $router.medicines) {
+            HStack(spacing: 0) {
                 list
-                    .navigationTitle("Medicines").toolbarTitleDisplayMode(.inlineLarge)
-                    .toolbar { ToolbarItem(placement: .primaryAction) { Button("Add medicine", systemImage: "plus") { router.show(.add) } } }
-                    .navigationDestination(for: String.self) { MedicineDetail(id: $0) }
-            }
-            if wide {
-                NavigationStack {
-                    if let id = router.medicines.last ?? store.meds.active.first?.id { MedicineDetail(id: id).id(id) }
+                if wide, let id = router.medicines.last ?? store.meds.active.first?.id {
+                    MedicineDetail(id: id, beside: true).id(id).frame(width: width * 0.54).transition(.opacity)
                 }
-                .frame(width: min(440, width * 0.46))
             }
+            .background(p.milk)
+            .page("Medicines")
+            .toolbar {
+                ToolbarSpacer(.fixed)
+                ToolbarItem(placement: .primaryAction) { Button("Add medicine", systemImage: "plus") { router.show(.add) } }
+            }
+            .navigationDestination(for: String.self) { MedicineDetail(id: $0) }
         }
         .background(p.milk)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
@@ -49,7 +50,7 @@ struct MedicinesView: View {
                 }
             }
         }
-        .listStyle(.sidebar).contentMargins(.top, 8, for: .scrollContent)
+        .listStyle(.sidebar).modifier(TopInset(on: wide, rest: 8))
         .scrollContentBackground(.hidden).background(p.milk)
     }
 
@@ -116,6 +117,7 @@ enum MedicineActions {
 
 struct MedicineDetail: View {
     var id: String
+    var beside = false
     @State private var router = Router.shared
     @State private var store = Store.shared
     @State private var asking = false
@@ -132,7 +134,7 @@ struct MedicineDetail: View {
             }
         }
         .background(p.milk)
-        .navigationBarTitleDisplayMode(.inline)
+        .modifier(InlineTitle(on: !beside))
     }
 
     private func page(_ med: Medicine) -> some View {
@@ -175,7 +177,7 @@ struct MedicineDetail: View {
                 }
             }
         }
-        .padding(16).column()
+        .padding(16).column(720)
         .toolbar {
             ToolbarItem { Button("Edit", systemImage: "pencil") { router.panel = .edit(med.id) } }
             ToolbarItem { Menu("More options", systemImage: "ellipsis") { MedicineActions.menu(med) { asking = true } } }
@@ -238,7 +240,14 @@ struct MedicineDetail: View {
                     .font(.ui(15))
                 }
             }
-            Quiet("See every entry") { router.entries(of: med.id) }
+            Quiet("See every entry", wide: !beside, least: 180) { router.entries(of: med.id) }.frame(maxWidth: .infinity)
         }
+    }
+}
+
+private struct InlineTitle: ViewModifier {
+    var on: Bool
+    func body(content: Content) -> some View {
+        if on { content.navigationBarTitleDisplayMode(.inline) } else { content.modifier(TopInset(on: true, lift: 44)) }
     }
 }

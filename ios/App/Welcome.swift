@@ -245,20 +245,20 @@ struct Welcome: View {
     }
 
     private var controls: some View {
-        let layout = land || short ? AnyLayout(HStackLayout(spacing: 12)) : AnyLayout(VStackLayout(spacing: 10))
+        let layout = land || short || pad ? AnyLayout(HStackLayout(spacing: 12)) : AnyLayout(VStackLayout(spacing: 10))
         return layout {
-            if land || short { other }
+            if land || short || pad { other }
             Primary(step == 0 ? "Let’s set up" : step == 1 ? "That’s my day" : step == 2 ? (store.meds.isEmpty ? "Add later" : "Continue") : router.allowed ? "Open Tend" : "Turn on reminders") {
                 if step < last { go(step + 1) } else if router.allowed { finish() } else { Task { await router.askPermission() } }
             }
-            if !land, !short { other }
+            if !land, !short, !pad { other }
         }
         .padding(.horizontal, 24).padding(.top, 16).padding(.bottom, 20)
     }
 
     private var other: some View {
         let later = night && !router.allowed
-        return Quiet(step == 0 ? (short || land ? "Use a backup" : "I have a backup") : later ? "Not now" : "Back") {
+        return Quiet(step == 0 ? (short || land || pad ? "Use a backup" : "I have a backup") : later ? "Not now" : "Back") {
             if step == 0 { restoring = true } else if later { finish() } else { go(step - 1) }
         }
     }

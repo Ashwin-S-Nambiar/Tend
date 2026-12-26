@@ -7,6 +7,8 @@ struct TodayView: View {
     @State private var held: String?
     @State private var width: CGFloat = 390
     @Environment(\.palette) private var p
+    @Environment(\.roomy) private var regular
+    @Environment(\.verticalSizeClass) private var tall
 
     private var focus: Slot? { held.flatMap { k in t.slots.first { $0.key == k } } ?? t.focus }
 
@@ -25,31 +27,32 @@ struct TodayView: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
     }
 
+    private var roomy: Bool { regular && width > 640 }
+    private var side: CGFloat { roomy && width > 900 ? width > 1200 ? 380 : 320 : 0 }
+
     private var day: some View {
         ScrollView {
             HStack(alignment: .top, spacing: 20) {
+                if land { hero.frame(width: width * 0.4) }
                 VStack(spacing: 22) {
                     TravelCard()
-                    if let focus { DueCard(slot: focus, meds: t.meds, take: take) } else { AllDoneCard(t: t) }
+                    if !land { hero }
                     lists
                 }
-                .frame(maxWidth: 760)
-                if width > 940 { panel.frame(width: 320) }
+                .frame(maxWidth: roomy ? .infinity : 760)
+                if side > 0 { panel.frame(width: side) }
             }
-            .frame(maxWidth: .infinity)
-            .padding(.horizontal, width > 600 ? 28 : 16).padding(.bottom, 32)
+            .column(1320)
+            .padding(.horizontal, roomy ? 28 : 16).padding(.top, roomy ? 12 : 0).padding(.bottom, 32)
         }
-        .navigationTitle(greeting(hour(t.now)))
-        .navigationSubtitle(subtitle)
-        .toolbarTitleDisplayMode(.inlineLarge)
-        .toolbar {
-            ToolbarItem(placement: .largeTitle) {
-                Text(greeting(hour(t.now))).font(.display(28, .heavy)).foregroundStyle(p.ink).oneLine().accessibilityAddTraits(.isHeader).frame(maxWidth: .infinity, alignment: .leading)
-            }
-            ToolbarItem(placement: .largeSubtitle) {
-                Text(subtitle).font(.ui(14, .medium)).foregroundStyle(p.soft).oneLine().frame(maxWidth: .infinity, alignment: .leading)
-            }
-        }
+        .modifier(TopInset(on: regular))
+        .page(greeting(hour(t.now)), subtitle)
+    }
+
+    private var land: Bool { tall == .compact && !roomy }
+
+    @ViewBuilder private var hero: some View {
+        if let focus { DueCard(slot: focus, meds: t.meds, big: roomy, take: take) } else { AllDoneCard(t: t) }
     }
 
     private var subtitle: String {
@@ -67,18 +70,25 @@ struct TodayView: View {
         }
     }
 
-    private var grid: [GridItem] { Array(repeating: GridItem(.flexible(), spacing: 10), count: width > 700 && width < 940 || width > 1200 ? 2 : 1) }
+    private var grid: [GridItem] { Array(repeating: GridItem(.flexible(), spacing: 10), count: roomy ? 2 : 1) }
 
     @ViewBuilder private var lists: some View {
         let later = t.later.filter { $0.key != focus?.key }
         let past = t.past.filter { $0.key != focus?.key }
+        if !t.missed.isEmpty { MissedList(slots: t.missed, today: t.today, columns: grid) }
         if !later.isEmpty { section("Later today") { ForEach(later) { SlotRow(slot: $0, meds: t.meds) } } }
-        if !t.prn.isEmpty { section("When needed") { ForEach(t.prn) { PrnCard(row: $0) } } }
-        if width <= 940 {
+        if side == 0 {
+            if !t.prn.isEmpty { section("When needed") { ForEach(t.prn) { PrnCard(row: $0) } } }
             if store.settings.refillAlerts, !t.low.isEmpty { section("Running low") { ForEach(t.low) { LowCard(row: $0) } } }
             if !t.courses.isEmpty { section("Courses") { ForEach(t.courses) { CourseCard(row: $0) } } }
         }
         if !past.isEmpty { section("Earlier today") { ForEach(past) { SlotRow(slot: $0, meds: t.meds) } } }
+        if roomy {
+            VStack(spacing: 10) {
+                Heading("Your medicines")
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) { ForEach(t.meds) { MedTile(med: $0, today: t.today) } }
+            }
+        }
     }
 
     private func section(_ title: String, @ViewBuilder _ rows: () -> some View) -> some View {
@@ -86,6 +96,14 @@ struct TodayView: View {
             Heading(title)
             LazyVGrid(columns: grid, spacing: 10) { rows() }
         }
+    }
+
+    private func side(_ title: String, @ViewBuilder _ rows: () -> some View) -> some View {
+        VStack(spacing: 10) {
+            Heading(title)
+            rows()
+        }
+        .padding(.top, 10)
     }
 
     private var panel: some View {
@@ -102,10 +120,10 @@ struct TodayView: View {
                     }
                 }
             }
-            if store.settings.refillAlerts { ForEach(t.low) { LowCard(row: $0) } }
-            ForEach(t.courses) { CourseCard(row: $0) }
+            if !t.prn.isEmpty { side("When needed") { ForEach(t.prn) { PrnCard(row: $0) } } }
+            if store.settings.refillAlerts, !t.low.isEmpty { side("Running low") { ForEach(t.low) { LowCard(row: $0) } } }
+            if !t.courses.isEmpty { side("Courses") { ForEach(t.courses) { CourseCard(row: $0) } } }
         }
-        .padding(.top, 4)
     }
 
     private var empty: some View {
@@ -124,6 +142,7 @@ struct TodayView: View {
 struct DueCard: View {
     var slot: Slot
     var meds: [Medicine]
+    var big = false
     var take: (Slot, String?) -> Void
     @State private var router = Router.shared
     @State private var store = Store.shared
@@ -136,7 +155,8 @@ struct DueCard: View {
         let open = store.open(slot, at: router.now)
         let n = slot.doses.count
         let due = slot.state == .due
-        let overdue = due && router.now.timeIntervalSince(dueDate(slot.key)) > 1800
+        let behind = slot.state == .due ? minutesLate(slot.key, router.now) : 0
+        let overdue = behind > 30
         let one = meds.find(slot.doses[0].medId)?.name ?? "your medicine"
         let night = slot.scene == .night
         let q = night ? Palette.dark : p
@@ -145,15 +165,15 @@ struct DueCard: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(meta).font(.display(15, .semibold)).opacity(0.8).oneLine()
                     Text(slot.isDue ? "Time for \(n == 1 ? one : plural(n, "medicine"))" : n == 1 ? one : plural(n, "medicine"))
-                        .font(.display(26, relativeTo: .title2)).oneLine(0.6).accessibilityAddTraits(.isHeader)
+                        .font(.display(big ? 32 : 26, relativeTo: .title2)).oneLine(0.6).accessibilityAddTraits(.isHeader)
                 }
                 .padding(.top, 6)
                 Spacer(minLength: 0)
-                Pip(open.isEmpty ? .taken : overdue ? .nudge : due ? .due : .idle, size: 92, poke: true)
+                Pip(open.isEmpty ? .taken : overdue ? .nudge : due ? .due : .idle, size: big ? 128 : 92, poke: true)
             }
             GlassEffectContainer {
                 VStack(spacing: 8) {
-                    ForEach(slot.doses, id: \.self) { d in
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: big && n > 1 ? 2 : 1), spacing: 8) { ForEach(slot.doses, id: \.self) { d in
                         if let med = meds.find(d.medId) {
                             let c = courseDay(med, slot.day)
                             Button { router.show(.dose(slot.key)) } label: {
@@ -164,10 +184,14 @@ struct DueCard: View {
                             .contentShape(.contextMenuPreview, .rect(cornerRadius: 20))
                             .contextMenu { if doseState(store.logs, d, nk).pending { doseMenu(d, med) } }
                         }
-                    }
+                    } }
                     HStack(spacing: 10) {
-                        Primary(open.isEmpty ? "Taken" : slot.isDue ? takeLabel(open.count) : "Take early", icon: "checkmark") { take(slot, nil) }
+                        Primary(open.isEmpty ? "Taken" : slot.isDue ? takeLabel(open.count) : "Take early", icon: "checkmark", wide: !big, least: 220) { take(slot, nil) }
                             .disabled(open.isEmpty)
+                        if big {
+                            Quiet("Snooze", wide: false) { router.act(snooze(store.state.book, slot.group, minutes: 10)) }.accessibilityLabel("Snooze for 10 minutes")
+                            Quiet("Skip", wide: false) { router.act(skip(store.state.book, open, slot.label)) }
+                        }
                         Menu {
                             Button("Snooze 10 min", systemImage: "clock") { router.act(snooze(store.state.book, slot.group, minutes: 10)) }
                             Button("Snooze 30 min", systemImage: "clock") { router.act(snooze(store.state.book, slot.group, minutes: 30)) }
@@ -181,10 +205,17 @@ struct DueCard: View {
                         .buttonStyle(.glass).buttonBorderShape(.circle).accessibilityLabel("More options")
                     }
                     .padding(.top, 6)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    if behind >= 15, !open.isEmpty {
+                        Quiet("Took \(open.count == 1 ? "it" : "them") at \(fmtTime(slot.key))", icon: "clock.arrow.circlepath", wide: !big, least: 220) {
+                            router.act(takeOnTime(store.state.book, open, slot.label))
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                 }
             }
         }
-        .padding(16)
+        .padding(big ? 22 : 16)
         .background { SceneArt(scene: slot.scene) }
         .clipShape(.rect(cornerRadius: 30))
         .foregroundStyle(q.ink)
@@ -202,6 +233,7 @@ struct DueCard: View {
 
     private var meta: String {
         if slot.state == .snoozed, let until = slot.until { return "\(slot.label) · snoozed to \(fmtTime(until))" }
+        if !Clock.keepingHome, let gap = fmtGap(slot.key, router.now) { return "\(slot.label) · \(fmtTime(slot.key)) · \(gap)" }
         return "\(slot.label) · \(slot.state == .due ? "due" : "at") \(fmtTime(slot.key))\(Clock.keepingHome ? ", \(fmtHere(slot.key)) here" : "")"
     }
 }
@@ -219,7 +251,7 @@ struct AllDoneCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack { Spacer(); Pip(.done, size: 104, poke: true) }
-            Text("All done for now").font(.display(26, relativeTo: .title2)).oneLine().accessibilityAddTraits(.isHeader)
+            Text(t.missed.isEmpty ? "All done for now" : "Nothing due right now").font(.display(26, relativeTo: .title2)).oneLine().accessibilityAddTraits(.isHeader)
             if let next = upNext(t) { Text(next).foregroundStyle(p.soft).padding(.trailing, 72) }
         }
         .padding(20)
@@ -238,7 +270,11 @@ struct NightView: View {
                 Text("All done for today").font(.display(32, relativeTo: .largeTitle)).oneLine().accessibilityAddTraits(.isHeader)
                 Text("\(t.progress.done) of \(t.progress.total) logged. \(upNext(t) ?? "") Sleep well.")
                     .foregroundStyle(Palette.dark.soft).multilineTextAlignment(.center).frame(maxWidth: 330)
-                Quiet("See tomorrow", wide: false) { Router.shared.show(.dose("next")) }.padding(.top, 8)
+                HStack(spacing: 10) {
+                    if let first = t.missed.first { Quiet("Log \(plural(t.missed.reduce(0) { $0 + Store.shared.open($1, at: t.now).count }, "missed dose"))", wide: false) { Router.shared.show(.dose(first.key)) } }
+                    Quiet("See tomorrow", wide: false) { Router.shared.show(.dose("next")) }
+                }
+                .padding(.top, 8)
             }
             .padding(24).frame(maxWidth: .infinity).containerRelativeFrame(.vertical, alignment: .center)
         }
@@ -280,6 +316,99 @@ struct SlotRow: View {
         }
         .buttonStyle(Pressable())
         .accessibilityElement(children: .combine)
+    }
+}
+
+struct MissedList: View {
+    var slots: [Slot]
+    var today: String
+    var columns: [GridItem]
+    @State private var every = false
+    @State private var router = Router.shared
+    @State private var store = Store.shared
+    @Environment(\.palette) private var p
+
+    var body: some View {
+        let all = slots.flatMap { store.open($0, at: router.now) }
+        VStack(spacing: 10) {
+            HStack {
+                Heading("Not logged yet")
+                if slots.count > 1 {
+                    Button("All taken") { router.act(takeOnTime(store.state.book, all, "All")) }
+                        .font(.display(15, .bold)).foregroundStyle(p.pipInk).buttonStyle(.plain).fixedSize().padding(.trailing, 6)
+                        .accessibilityHint("Logs each one at the time it was due")
+                }
+            }
+            LazyVGrid(columns: columns, spacing: 10) {
+                ForEach(every ? slots : Array(slots.suffix(2))) { card($0).transition(.scale(scale: 0.96).combined(with: .opacity)) }
+            }
+            if slots.count > 2, !every {
+                Button { withAnimation(.smooth(duration: 0.35)) { every = true } } label: {
+                    Text("Show \(slots.count - 2) earlier").font(.display(15, .bold)).foregroundStyle(p.pipInk).frame(maxWidth: .infinity, minHeight: 44).contentShape(.rect)
+                }
+                .buttonStyle(Pressable())
+            }
+        }
+        .animation(.smooth(duration: 0.35), value: slots.map(\.id))
+    }
+
+    private func card(_ slot: Slot) -> some View {
+        let open = store.open(slot, at: router.now)
+        return VStack(spacing: 10) {
+            Button { router.show(.dose(slot.key)) } label: {
+                HStack(spacing: 12) {
+                    SceneIcon(scene: slot.scene).frame(width: 46, height: 46).background(p.tile(slot.scene), in: .rect(cornerRadius: 15))
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(slot.label).font(.display(17, .bold)).oneLine()
+                        Text(open.compactMap { store.meds.find($0.medId)?.name }.joined(separator: ", ")).font(.ui(14)).foregroundStyle(p.soft).oneLine()
+                    }
+                    Spacer(minLength: 0)
+                    VStack(alignment: .trailing, spacing: 1) {
+                        Text(fmtTime(slot.key)).font(.display(15, .bold)).monospacedDigit().oneLine()
+                        Text(slot.day == today ? fmtGap(slot.key, router.now) ?? "today" : "yesterday").font(.ui(13)).foregroundStyle(p.soft).oneLine()
+                    }
+                    .layoutPriority(1)
+                }
+                .contentShape(.rect)
+            }
+            .buttonStyle(Pressable()).accessibilityElement(children: .combine)
+            HStack(spacing: 8) {
+                small("Taken on time", "checkmark") { router.act(takeOnTime(store.state.book, open, slot.label)) }.foregroundStyle(p.pipInk)
+                small("Skipped", nil) { router.act(skip(store.state.book, open, slot.label)) }.foregroundStyle(p.ink)
+            }
+        }
+        .padding(10).background(p.card, in: .rect(cornerRadius: 24))
+    }
+
+    private func small(_ title: String, _ icon: String?, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                if let icon { Image(systemName: icon).font(.system(size: 13, weight: .heavy)) }
+                Text(title).font(.display(15, .bold)).oneLine()
+            }
+            .frame(maxWidth: .infinity, minHeight: 40).background(p.milk, in: .capsule).contentShape(.capsule)
+        }
+        .buttonStyle(Pressable())
+    }
+}
+
+struct MedTile: View {
+    var med: Medicine
+    var today: String
+    @Environment(\.palette) private var p
+
+    var body: some View {
+        let info = stockInfo(med, Store.shared.routines, today)
+        Button { Router.shared.medicine(med.id) } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                PillChip(med, size: 46)
+                Text(med.name).font(.display(17, .bold)).oneLine().padding(.top, 8)
+                Text(shortSchedule(med.schedule)).font(.ui(14)).foregroundStyle(p.soft).oneLine()
+                Text(info.map { "\(fmtNum($0.count)) left" } ?? doseLine(med, food: false)).font(.ui(14, info?.low == true ? .bold : .regular)).foregroundStyle(info?.low == true ? p.ink : p.soft).oneLine()
+            }
+            .frame(maxWidth: .infinity, alignment: .leading).padding(14).background(p.card, in: .rect(cornerRadius: 22))
+        }
+        .buttonStyle(Pressable())
     }
 }
 

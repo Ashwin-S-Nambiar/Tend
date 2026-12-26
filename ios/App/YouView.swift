@@ -8,6 +8,7 @@ struct YouView: View {
     @State private var saving = false
     @State private var restoring = false
     @Environment(\.palette) private var p
+    @Environment(\.roomy) private var roomy
 
     private func bind<T>(_ key: WritableKeyPath<Settings, T>) -> Binding<T> {
         Binding(get: { store.settings[keyPath: key] }, set: { v in store.settings { $0[keyPath: key] = v } })
@@ -16,40 +17,72 @@ struct YouView: View {
     var body: some View {
         let s = store.settings
         NavigationStack(path: $router.you) {
-            Form {
-                Group {
+            HStack(spacing: 0) {
+                if roomy {
+                    form { reminders(s) }
+                    form { keeping }
+                } else {
+                    form { reminders(s); keeping }
+                }
+            }
+            .background(p.milk)
+            .page("You")
+            .navigationDestination(for: String.self) { _ in MealTimes() }
+        }
+        .sheet(isPresented: $card) { DoctorCard() }
+        .fileExporter(isPresented: $saving, document: BackupFile(), contentType: .json, defaultFilename: "tend-\(dayKey())") { r in
+            if case .success = r { router.say("Backup saved") }
+        }
+        .restoring($restoring)
+    }
+
+    private func form(@ViewBuilder _ rows: () -> some View) -> some View {
+        Form { Group { rows() }.listRowBackground(p.card) }
+            .buttonStyle(.plain)
+            .scrollContentBackground(.hidden).background(p.milk)
+            .modifier(ListSides()).modifier(TopInset(on: roomy, rest: 8))
+    }
+
+    @ViewBuilder private func reminders(_ s: Settings) -> some View {
                     Section {
                         HStack(spacing: 14) {
                             Pip(router.allowed ? .done : .nudge, size: 58, poke: true)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(router.allowed ? "Reminders are on" : "Reminders are off").font(.display(19, .bold)).oneLine()
-                                Text(router.allowed ? "Again after 30 min if missed" : "Allow notifications to start").font(.ui(14)).foregroundStyle(p.soft).oneLine()
+                                Text(router.allowed ? "Again after 30 min if missed" : "Let Tend notify you").font(.ui(14)).foregroundStyle(p.soft).oneLine()
+                            }
+                            if !router.allowed {
+                                Spacer(minLength: 0)
+                                Primary("Turn on", wide: false) { Task { await router.askPermission() } }.layoutPriority(1).accessibilityLabel("Turn on reminders").transition(.scale(scale: 0.9).combined(with: .opacity))
                             }
                         }
-                        if !router.allowed { Primary("Turn on reminders", icon: "bell") { Task { await router.askPermission() } }.listRowSeparator(.hidden) }
+                        .animation(.smooth(duration: 0.3), value: router.allowed)
                         toggle("Names in reminders", s.hideNames ? "Only the time shows" : "Each medicine by name", "lock", Binding(get: { !s.hideNames }, set: { v in store.settings { $0.hideNames = !v } }))
                         toggle("Refill reminders", s.refillAlerts ? "When a supply runs low" : "Shown on Today only", "shippingbox", bind(\.refillAlerts))
-                        Button { if let u = URL(string: UIApplication.openNotificationSettingsURLString) { UIApplication.shared.open(u) } } label: { line("Sounds and banners", "In iPhone’s Settings", "bell.badge", chevron: true) }
+                        Button { if let u = URL(string: UIApplication.openNotificationSettingsURLString) { UIApplication.shared.open(u) } } label: { line("Sounds and banners", "In Settings", "bell.badge", chevron: true) }
                     }
                     Section {
                         NavigationLink(value: "meals") { line("Meal & sleep times", "When you wake, eat, sleep", "sun.horizon") }
                         TravelRows()
                     } header: { header("Your day") }
                     Section {
-                        Picker("Theme", selection: bind(\.theme)) {
+                        Picker(selection: bind(\.theme)) {
                             Text("System").tag(Theme.system)
                             Text("Light").tag(Theme.light)
                             Text("Night").tag(Theme.dark)
-                        }
-                        .pickerStyle(.segmented).labelsHidden()
+                        } label: { line("Theme", s.theme == .system ? "Follows this device" : s.theme == .light ? "Always light" : "Always night", "circle.lefthalf.filled") }
+                        .pickerStyle(.menu).tint(p.pipInk)
                         toggle("In-app sounds", "A chime when you log", s.sound ? "speaker.wave.2" : "speaker.slash", bind(\.sound))
                     } header: { header("Look and sound") }
+    }
+
+    @ViewBuilder private var keeping: some View {
                     Section {
                         Button { card = true } label: { line("My medicines card", "A list for your doctor", "list.clipboard", chevron: true) }
                         ShareLink(item: SharedText(name: "tend.ics", text: buildIcs(store.meds.active, store.routines)), preview: SharePreview("Tend, the next 30 days")) { line("Add to calendar", "The next 30 days as alerts", "calendar", chevron: true) }
                         Button { saving = true } label: { line("Back up", "Save everything to a file", "arrow.down.doc", chevron: true) }
                         Button { restoring = true } label: { line("Restore", "Open a Tend backup", "arrow.up.doc", chevron: true) }
-                    } header: { header("Share and keep") }
+                    } header: { if !roomy { header("Share and keep") } }
                     Section {
                         Group {
                             Text("Everything stays on this device. Reminders are local notifications: no account and no server.")
@@ -58,20 +91,6 @@ struct YouView: View {
                         }
                         .font(.ui(14)).foregroundStyle(p.soft)
                     } header: { header("About") }
-                }
-                .listRowBackground(p.card)
-            }
-            .buttonStyle(.plain)
-            .scrollContentBackground(.hidden).background(p.milk)
-            .contentMargins(.horizontal, 16, for: .scrollContent).contentMargins(.top, 8, for: .scrollContent)
-            .navigationTitle("You").toolbarTitleDisplayMode(.inlineLarge)
-            .navigationDestination(for: String.self) { _ in MealTimes() }
-        }
-        .sheet(isPresented: $card) { DoctorCard() }
-        .fileExporter(isPresented: $saving, document: BackupFile(), contentType: .json, defaultFilename: "tend-\(dayKey())") { r in
-            if case .success = r { router.say("Backup saved") }
-        }
-        .restoring($restoring)
     }
 
     private func header(_ t: String) -> some View { Text(t).font(.display(16, .bold)).foregroundStyle(p.soft).textCase(nil) }
@@ -180,7 +199,7 @@ struct MealTimes: View {
             }
             .listRowBackground(p.card)
         }
-        .scrollContentBackground(.hidden).background(p.milk).contentMargins(.horizontal, 16, for: .scrollContent)
+        .scrollContentBackground(.hidden).background(p.milk).gutters()
         .navigationTitle("Meal & sleep times").navigationBarTitleDisplayMode(.inline)
     }
 

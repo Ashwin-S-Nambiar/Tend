@@ -6,6 +6,7 @@ struct HistoryView: View {
     @State private var store = Store.shared
     @State private var editing: LogEntry?
     @Environment(\.palette) private var p
+    @Environment(\.roomy) private var roomy
 
     var body: some View {
         let today = dayKey(router.now)
@@ -13,8 +14,16 @@ struct HistoryView: View {
         let all = entries(store.meds, store.routines, store.logs, period, router.now)
         let mine = router.filter.med.map { id in all.filter { $0.medId == id } } ?? all
         NavigationStack(path: $router.history) {
-            HistoryList(today: today, period: period, all: all, mine: mine, editing: $editing)
-                .navigationTitle("History").toolbarTitleDisplayMode(.inlineLarge)
+            HStack(spacing: 0) {
+                if roomy {
+                    HistoryList(part: .summary, today: today, period: period, all: all, mine: mine, editing: $editing).containerRelativeFrame(.horizontal) { w, _ in min(w * 0.44, 520) }
+                    HistoryList(part: .days, today: today, period: period, all: all, mine: mine, editing: $editing)
+                } else {
+                    HistoryList(part: .all, today: today, period: period, all: all, mine: mine, editing: $editing)
+                }
+            }
+                .background(p.milk)
+                .page("History")
                 .toolbar { toolbar(today, period, mine) }
                 .navigationDestination(for: String.self) { DayPage(day: $0, editing: $editing) }
         }
@@ -52,7 +61,10 @@ struct SharedText: Transferable {
     }
 }
 
+private enum HistoryPart { case all, summary, days }
+
 private struct HistoryList: View {
+    var part: HistoryPart
     var today: String
     var period: Period
     var all: [LogEntry]
@@ -67,7 +79,7 @@ private struct HistoryList: View {
         let shown = mine.filter { f.status == nil ? $0.status != .ahead : $0.status == f.status }
         let days = Dictionary(grouping: shown, by: \.day).sorted { $0.key > $1.key }
         List {
-            Section {
+            if part != .days { Section {
                 VStack(spacing: 16) {
                     Picker("Time period", selection: $router.filter.span.animation(.smooth)) { ForEach(HistorySpan.allCases) { Text($0.rawValue).tag($0) } }
                         .pickerStyle(.segmented).labelsHidden()
@@ -80,8 +92,8 @@ private struct HistoryList: View {
                 HStack(spacing: 10) { ForEach([EntryStatus.taken, .skipped, .missed], id: \.self) { count($0) } }
                     .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
             }
-            .listSectionMargins(.vertical, 0)
-            if let med = f.med.flatMap(store.meds.find) {
+            .listSectionMargins(.vertical, 0) }
+            if part != .summary { if let med = f.med.flatMap(store.meds.find) {
                 Section {
                     HStack(spacing: 12) {
                         PillChip(med, size: 36)
@@ -114,11 +126,12 @@ private struct HistoryList: View {
                     .buttonStyle(.plain).accessibilityHint("Opens this day")
                 }
             }
-            if f.med == nil { byMedicine }
+            }
+            if part != .days, f.med == nil { byMedicine }
         }
         .listStyle(.insetGrouped).listSectionSpacing(14)
         .scrollContentBackground(.hidden).background(p.milk)
-        .contentMargins(.horizontal, 16, for: .scrollContent).contentMargins(.top, 8, for: .scrollContent)
+        .modifier(ListSides()).modifier(TopInset(on: part != .all, rest: 8, lift: part == .days ? 0 : 28))
     }
 
     private var dates: some View {
@@ -269,12 +282,13 @@ struct EntryRow: View {
 
     var body: some View {
         let med = store.meds.find(entry.medId)
+        let drift = entry.prn || entry.status != .taken ? "" : entry.at.flatMap { fmtDrift(entry.due, $0) }.map { " · \($0)" } ?? ""
         Button { editing = entry } label: {
             HStack(spacing: 12) {
                 if let med { PillChip(med) }
                 VStack(alignment: .leading, spacing: 1) {
                     Text(entry.name).font(.ui(16, .semibold)).oneLine()
-                    Text("\(med.map { medicineDose($0, entry.amount) } ?? "") · \(entry.prn ? "when needed" : "due \(fmtTime(entry.due))")").font(.ui(13)).foregroundStyle(p.soft).oneLine()
+                    Text("\(med.map { medicineDose($0, entry.amount) } ?? "") · \(entry.prn ? "when needed" : "due \(fmtTime(entry.due))")\(drift)").font(.ui(13)).foregroundStyle(p.soft).oneLine()
                 }
                 Spacer(minLength: 0)
                 VStack(alignment: .trailing, spacing: 1) {
@@ -386,7 +400,7 @@ struct DayPage: View {
                 Text("Tap a dose to say what happened.").font(.ui(14)).foregroundStyle(p.soft).frame(maxWidth: .infinity).listRowBackground(Color.clear)
             }
         }
-        .listStyle(.insetGrouped).listSectionSpacing(14).scrollContentBackground(.hidden).background(p.milk)
+        .listStyle(.insetGrouped).listSectionSpacing(14).scrollContentBackground(.hidden).background(p.milk).gutters()
         .navigationTitle(fmtDay(day, "EEE, d MMMM")).navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {

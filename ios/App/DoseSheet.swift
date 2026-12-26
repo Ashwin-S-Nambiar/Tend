@@ -8,6 +8,8 @@ struct DoseSheet: View {
     @State private var router = Router.shared
     @State private var store = Store.shared
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.roomy) private var roomy
+    @Environment(\.verticalSizeClass) private var tall
     @Environment(\.palette) private var p
 
     private var slot: Slot? { store.slot(key ?? due, at: router.now) }
@@ -16,7 +18,13 @@ struct DoseSheet: View {
         Group {
             if let slot { content(slot) } else { lost }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .frame(maxWidth: roomy ? nil : .infinity, maxHeight: roomy ? nil : .infinity)
+        .overlay(alignment: .topTrailing) {
+            if tall == .compact {
+                Button("Close", systemImage: "xmark") { dismiss() }.labelStyle(.iconOnly).font(.system(size: 17, weight: .semibold))
+                    .frame(width: 44, height: 44).glassEffect(.regular.interactive(), in: .circle).padding(.top, 20).padding(.trailing, 20)
+            }
+        }
         .modifier(Frosted())
         .modifier(Themed())
         .onAppear { key = slot?.key }
@@ -26,17 +34,25 @@ struct DoseSheet: View {
         let nk = nowKey(router.now)
         let pending = store.open(slot, at: router.now)
         let chosen = pending.filter { !off.contains($0.medId) }
-        return ScrollView {
-            VStack(spacing: 16) {
-                head(slot)
-                VStack(spacing: 8) { ForEach(slot.doses, id: \.self) { row($0, slot, nk) } }
-            }
-            .padding(.horizontal, 20).padding(.top, 26).padding(.bottom, 12)
+        let doses = VStack(spacing: 16) {
+            head(slot)
+            VStack(spacing: 8) { ForEach(slot.doses, id: \.self) { row($0, slot, nk) } }
         }
-        .scrollBounceBehavior(.basedOnSize)
-        .safeAreaBar(edge: .bottom) { actions(slot, pending, chosen).padding(.horizontal, 20).padding(.bottom, 8) }
-        .presentationDetents(slot.doses.count > 3 ? [.large] : [.medium, .large])
-        .presentationDragIndicator(.visible)
+        return Group {
+            if roomy, slot.doses.count < 7 {
+                VStack(spacing: 20) {
+                    doses
+                    actions(slot, pending, chosen)
+                }
+                .padding(24).frame(width: 460).fixedSize().presentationSizing(.fitted)
+            } else {
+                ScrollView { doses.padding(.horizontal, 20).padding(.top, 26).padding(.bottom, 12) }
+                    .scrollBounceBehavior(.basedOnSize)
+                    .safeAreaBar(edge: .bottom) { actions(slot, pending, chosen).padding(.horizontal, 20).padding(.bottom, 8) }
+                    .presentationDetents(slot.doses.count > 3 ? [.large] : [.medium, .large])
+                    .presentationDragIndicator(.visible)
+            }
+        }
         .sheet(isPresented: $late) {
             TimePicker(title: "When did you take \(chosen.count == 1 ? "it" : "them")?", day: slot.day, due: slot.key, time: dueTime(slot.key)) { t in
                 finish(take(store.state.book, chosen, slot.label, at: "\(slot.day)T\(t)"))
@@ -51,12 +67,12 @@ struct DoseSheet: View {
 
     private func head(_ slot: Slot) -> some View {
         let n = slot.doses.count
-        let overdue = slot.state == .due && router.now.timeIntervalSince(dueDate(slot.key)) > 1800
+        let overdue = !slot.state.settled && minutesLate(slot.key, router.now) > 30
         let day = relDay(slot.day)
         return HStack(spacing: 12) {
             Pip(slot.state == .done ? .taken : overdue ? .nudge : slot.state == .due ? .due : .idle, size: 76, poke: true)
             VStack(alignment: .leading, spacing: 2) {
-                Text("\(slot.label) · \(slot.state == .upcoming ? "at" : "due") \(fmtTime(slot.key))\(day == "today" ? "" : ", \(day)")")
+                Text("\(slot.label) · \(slot.state == .upcoming ? "at" : "due") \(fmtTime(slot.key))\(day == "today" ? fmtGap(slot.key, router.now).map { " · \($0)" } ?? "" : ", \(day)")")
                     .font(.display(15, .semibold)).foregroundStyle(p.pipInk).oneLine()
                 Text(slot.state == .done ? "All logged" : n == 1 ? "Time for \(store.meds.find(slot.doses[0].medId)?.name ?? "your medicine")" : "Time for \(n) medicines")
                     .font(.display(26, relativeTo: .title2)).oneLine(0.6).accessibilityAddTraits(.isHeader)
@@ -93,18 +109,24 @@ struct DoseSheet: View {
         if pending.isEmpty {
             Quiet("Done") { dismiss() }
         } else {
-            let word = slot.state == .upcoming ? "Take early" : "Taken"
             let n = pending.count
+            let behind = slot.state == .upcoming ? 0 : minutesLate(slot.key, router.now)
+            let gone = slot.state == .unlogged || (slot.state != .upcoming && slot.day != dayKey(router.now))
+            let word = slot.state == .upcoming ? "Take early" : gone ? "Taken at \(fmtTime(slot.key))" : behind >= 15 ? "Taken now" : "Taken"
             GlassEffectContainer {
                 VStack(spacing: 10) {
                     Primary(chosen.count < n ? "\(word), \(chosen.count) of \(n)" : n == 1 ? word : n == 2 ? "\(word), both" : "\(word), all \(n)", icon: "checkmark") {
-                        finish(take(store.state.book, chosen, slot.label))
+                        finish(gone ? takeOnTime(store.state.book, chosen, slot.label) : take(store.state.book, chosen, slot.label))
                     }
                     .disabled(chosen.isEmpty)
+                    if behind >= 15, !gone { Quiet("Taken at \(fmtTime(slot.key))") { finish(takeOnTime(store.state.book, chosen, slot.label)) }.disabled(chosen.isEmpty) }
                     HStack(spacing: 10) {
-                        Quiet("Snooze") { finish(snooze(store.state.book, slot.group, minutes: 10)) }.accessibilityLabel("Snooze for 10 minutes")
+                        if !gone { Quiet("Snooze") { finish(snooze(store.state.book, slot.group, minutes: 10)) }.accessibilityLabel("Snooze for 10 minutes") }
                         Quiet("Log time") { late = true }.accessibilityLabel("Log at another time").disabled(chosen.isEmpty)
                         Quiet("Skip") { finish(skip(store.state.book, chosen, slot.label)) }.disabled(chosen.isEmpty)
+                    }
+                    if behind >= 60 {
+                        Text("Not sure about a late dose? Check the leaflet or ask your pharmacist.").font(.ui(13)).foregroundStyle(p.soft).multilineTextAlignment(.center).padding(.top, 2)
                     }
                 }
             }

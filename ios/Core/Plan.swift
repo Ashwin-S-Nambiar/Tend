@@ -129,7 +129,10 @@ func doseState(_ logs: [DoseLog], _ dose: Dose, _ now: String) -> DoseState {
     }
 }
 
-enum GroupState { case upcoming, due, done, unlogged, snoozed }
+enum GroupState {
+    case upcoming, due, done, unlogged, snoozed
+    var settled: Bool { self == .done || self == .upcoming }
+}
 
 func windowEnd(_ group: DoseGroup, _ next: DoseGroup?) -> Date {
     let start = dueDate(group.key)
@@ -258,6 +261,7 @@ struct TodayModel {
     var focus: Slot?
     var later: [Slot]
     var past: [Slot]
+    var missed: [Slot]
     var prn: [PrnRow]
     var stock: [StockRow]
     var courses: [CourseRow]
@@ -278,7 +282,8 @@ struct TodayModel {
         let focus = slots.first { $0.state == .due } ?? slots.first { $0.state == .snoozed } ?? slots.first { $0.state == .upcoming }
         self.focus = focus
         later = slots.filter { $0 != focus && ($0.state == .upcoming || $0.state == .snoozed) }
-        past = slots.filter { $0 != focus && ($0.state == .done || $0.state == .unlogged) }
+        past = slots.filter { $0 != focus && $0.state == .done }
+        missed = slotsOn(active, routines, logs, addDays(day, -1), now).filter { $0.state != .done } + slots.filter { $0 != focus && $0.state == .unlogged }
         prn = active.filter(\.schedule.isPrn).map { PrnRow(med: $0, state: prnState($0, logs, now)) }
         stock = active.compactMap { m in stockInfo(m, routines, day).map { StockRow(med: m, info: $0) } }
         courses = active.compactMap { m in courseDay(m, day).flatMap { $0.total == nil ? nil : CourseRow(med: m, day: $0) } }

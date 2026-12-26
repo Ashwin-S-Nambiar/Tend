@@ -72,6 +72,16 @@ func take(_ book: Book, _ doses: [Dose], _ label: String, at: String = nowKey())
     return Outcome(book: b, undo: chain(u1, u2), message: "\(label) taken at \(fmtTime(at))", feel: .taken)
 }
 
+func takeOnTime(_ book: Book, _ doses: [Dose], _ label: String) -> Outcome? {
+    let fresh = doses.filter { latestLog(book.logs, $0.medId, $0.due)?.status != .taken }
+    guard let first = fresh.first else { return nil }
+    func amount(_ d: Dose) -> Double { d.amount ?? book.meds.find(d.medId)?.amount ?? 1 }
+    let (a, u1) = putLogs(book, fresh.map { DoseLog(medId: $0.medId, due: $0.due, status: .taken, amount: amount($0), at: String($0.due.prefix(16))) })
+    let (b, u2) = adjustStock(a, fresh.map { ($0.medId, -amount($0)) })
+    let same = fresh.allSatisfy { $0.due == first.due }
+    return Outcome(book: b, undo: chain(u1, u2), message: same ? "\(label) taken at \(fmtTime(first.due))" : "\(plural(fresh.count, "dose")) logged on time", feel: .taken)
+}
+
 func skip(_ book: Book, _ doses: [Dose], _ label: String, at: String = nowKey()) -> Outcome? {
     guard let first = doses.first else { return nil }
     let refunds: [(id: String, by: Double)] = doses.compactMap { d in
