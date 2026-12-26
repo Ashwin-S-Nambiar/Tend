@@ -21,10 +21,23 @@ import co.ashwin.tend.core.dosesOn
 import co.ashwin.tend.core.nowKey
 import co.ashwin.tend.data.Repo
 
-/** Debug builds only: tend://debug/sample loads the sample medicines and a week of logs; tend://debug/night also logs today. */
+/** Debug builds only: tend://debug/sample loads the sample medicines and 80 days of logs; tend://debug/night also logs today. */
 object Sample {
+    fun run(context: android.content.Context, what: String?) {
+        when {
+            what == "widgets" -> renderWidgets(context)
+            what == "welcome" -> Repo.update { co.ashwin.tend.data.Stored(settings = co.ashwin.tend.data.Settings(travel = it.settings.travel)) }
+            what != null && ':' in what -> {
+                val ahead = java.time.Duration.between(java.time.Instant.now(), co.ashwin.tend.core.dueDate("${dayKey(java.time.Instant.now())}T$what"))
+                co.ashwin.tend.core.clock = { java.time.Instant.now().plus(ahead) }
+            }
+            else -> load(night = what == "night")
+        }
+        co.ashwin.tend.ui.Nav.closeOver()
+    }
+
     /** tend://debug/widgets renders each widget's real views as PNGs in the cache folder. */
-    fun renderWidgets(context: android.content.Context) {
+    private fun renderWidgets(context: android.content.Context) {
         val dir = java.io.File(context.cacheDir, "widgets").apply { mkdirs() }
         val d = context.resources.displayMetrics.density
         listOf(
@@ -44,9 +57,9 @@ object Sample {
         }
     }
 
-    fun load(night: Boolean = false) {
+    private fun load(night: Boolean = false) {
         val today = dayKey()
-        val start = addDays(today, -10)
+        val start = addDays(today, -80)
         val r = { id: RoutineId, off: Int, amount: Double? -> Anchor.AtRoutine(id, off, amount) }
         val meds = listOf(
             Medicine("met", "Metformin", Strength(500.0, Unit.Mg), Form.Tablet, 1.0, food = Food.After,
@@ -69,11 +82,10 @@ object Sample {
         )
         val now = nowKey()
         val logs = mutableListOf<DoseLog>()
-        for (i in (if (night) 0 else 1)..7) {
-            val day = addDays(today, -i)
-            for (d in dosesOn(meds, Repo.now.settings.routines, day)) {
-                if (d.due > now) continue
-                val skipped = (d.due.hashCode() and 7) == 0
+        for (i in (if (night) 0 else 1)..80) {
+            dosesOn(meds, Repo.now.settings.routines, addDays(today, -i)).forEachIndexed { n, d ->
+                if (d.due > now || (i > 7 && (i * 7 + n * 3) % 23 == 0)) return@forEachIndexed
+                val skipped = (i * 5 + n) % 17 == 0
                 logs += DoseLog(d.medId, d.due, if (skipped) DoseStatus.Skipped else DoseStatus.Taken, d.amount, if (skipped) d.due else d.due.dropLast(1) + "4")
             }
         }

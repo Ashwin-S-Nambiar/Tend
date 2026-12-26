@@ -1,5 +1,16 @@
 package co.ashwin.tend.ui.screens
 
+import co.ashwin.tend.data.Repo
+import co.ashwin.tend.core.deleteMed
+import co.ashwin.tend.core.putMed
+import co.ashwin.tend.ui.toast
+import co.ashwin.tend.ui.IconBtn
+import co.ashwin.tend.ui.SheetAction
+import co.ashwin.tend.ui.SwipeRow
+import co.ashwin.tend.ui.SwipeAct
+import co.ashwin.tend.ui.GlassMenu
+import co.ashwin.tend.ui.TitleRow
+import co.ashwin.tend.ui.LocalBottom
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -44,6 +55,7 @@ import co.ashwin.tend.ui.Btn
 import co.ashwin.tend.ui.H2
 import co.ashwin.tend.ui.Ic
 import co.ashwin.tend.ui.Icon
+import co.ashwin.tend.ui.Line
 import co.ashwin.tend.ui.LocalLayout
 import co.ashwin.tend.ui.LocalPalette
 import co.ashwin.tend.ui.Mood
@@ -71,13 +83,13 @@ fun MedicinesScreen(top: Dp, selected: String? = null) {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState())
                 .padding(horizontal = if (l.narrow) 12.dp else if (l.phone) 16.dp else 32.dp)
-                .padding(top = top + 12.dp, bottom = if (l.phone) 104.dp else 32.dp),
+                .padding(top = top + 8.dp, bottom = LocalBottom.current),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(Modifier.widthIn(max = 800.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                Row(Modifier.heightIn(min = 44.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Txt("Medicines", display(if (l.phone) 32 else 40, 800, 1.1f, p.ink), Modifier.weight(1f).semantics { heading() })
-                    if (!l.phone && active.isNotEmpty()) Btn("Add medicine", kind = co.ashwin.tend.ui.Kind.Primary, small = true, icon = Ic.Plus) { Nav.open(Over.Editor(null)) }
+                TitleRow("Medicines") {
+                    if (l.phone) IconBtn(Ic.Plus, "Add medicine", tint = p.pipInk) { Nav.open(Over.Editor(null)) }
+                    else if (active.isNotEmpty()) Btn("Add medicine", small = true, icon = Ic.Plus) { Nav.open(Over.Editor(null)) }
                 }
                 if (active.isEmpty()) {
                     Column(
@@ -86,7 +98,7 @@ fun MedicinesScreen(top: Dp, selected: String? = null) {
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Pip(Mood.Idle, size = 112.dp, poke = true)
-                        Txt("No medicines yet", display(22, 800, 1.2f, p.ink), Modifier.semantics { heading() })
+                        Line("No medicines yet", display(22, 800, 1.2f, p.ink), Modifier.semantics { heading() })
                         Txt("Add one and it shows up on Today at the right time.", body(16, 400, 1.4f, p.soft).copy(textAlign = TextAlign.Center))
                         Btn("Add a medicine", Modifier.padding(top = 4.dp)) { Nav.open(Over.Editor(null)) }
                     }
@@ -108,13 +120,6 @@ fun MedicinesScreen(top: Dp, selected: String? = null) {
                 }
             }
         }
-        if (l.phone && active.isNotEmpty()) {
-            Btn(
-                "Add medicine",
-                Modifier.align(Alignment.BottomEnd).padding(16.dp).softShadow(RoundedCornerShape(18.dp)),
-                icon = Ic.Plus,
-            ) { Nav.open(Over.Editor(null)) }
-        }
     }
 }
 
@@ -126,12 +131,25 @@ private fun MedCard(med: Medicine, selected: Boolean) {
     val info = stockInfo(med, s.settings.routines, today)
     val c = courseDay(med, today)
     val l = LocalLayout.current
-    Row(
+    var hold by remember { mutableStateOf(false) }
+    val edit = { Nav.open(Over.Editor(med.id)) }
+    val shelve = { archive(med) }
+    val shelf = if (med.isArchived) "Bring back" else "Archive"
+    GlassMenu(
+        hold, { hold = false }, med.name,
+        listOf(
+            SheetAction("Edit", Ic.Edit) { edit() },
+            SheetAction("See history", Ic.History) { HistoryFilter.only(med.id); Nav.go(co.ashwin.tend.ui.Tab.History) },
+            SheetAction(shelf, Ic.Archive) { shelve() },
+            SheetAction("Delete", Ic.Trash, danger = true) { remove(med) },
+        ),
+    )
+    SwipeRow(listOf(SwipeAct("Edit ${med.name}", Ic.Edit, p.pipDeep) { edit() }, SwipeAct("$shelf ${med.name}", Ic.Archive, p.noon) { shelve() })) { Row(
         Modifier
             .fillMaxWidth()
             .heightIn(min = 72.dp)
             .alpha(if (med.isArchived) 0.7f else 1f)
-            .tap(sink = 0.98f) { if (l.panel && Nav.current is Route.Medicine) Nav.replace(Route.Medicine(med.id)) else Nav.push(Route.Medicine(med.id)) }
+            .tap(sink = 0.98f, onLongClick = { hold = true }) { if (l.panel && Nav.current is Route.Medicine) Nav.replace(Route.Medicine(med.id)) else Nav.push(Route.Medicine(med.id)) }
             .semantics { this.selected = selected }
             .softShadow(RoundedCornerShape(22.dp))
             .background(p.card, RoundedCornerShape(22.dp))
@@ -142,17 +160,28 @@ private fun MedCard(med: Medicine, selected: Boolean) {
     ) {
         PillChip(med.look, med.form, size = 48.dp, pill = 28.dp)
         Column(Modifier.weight(1f)) {
-            Txt(med.name, display(17, 700, 1.2f, p.ink))
-            Txt(doseLine(med, false), body(14, 400, 1.35f, p.soft))
-            Txt(shortSchedule(med.schedule) + (c?.total?.let { " · day ${c.n} of $it" } ?: ""), body(13, 400, 1.35f, p.soft), Modifier.padding(top = 2.dp))
+            Line(med.name, display(17, 700, 1.2f, p.ink))
+            Line(doseLine(med, false), body(14, 400, 1.35f, p.soft))
+            Line(shortSchedule(med.schedule) + (c?.total?.let { " · day ${c.n} of $it" } ?: ""), body(13, 400, 1.35f, p.soft), Modifier.padding(top = 2.dp))
         }
         if (info != null) {
             Column(horizontalAlignment = Alignment.End) {
-                Txt("${fmtNum(info.count)} left", body(14, if (info.low) 700 else 400, 1.3f, if (info.low) p.ink else p.soft), lines = 1)
-                if (info.low) Txt("refill soon", body(12, 600, 1.3f, p.soft), lines = 1)
+                Line("${fmtNum(info.count)} left", body(14, if (info.low) 700 else 400, 1.3f, if (info.low) p.ink else p.soft))
+                if (info.low) Line("refill soon", body(12, 600, 1.3f, p.soft))
             }
         }
         Icon(Ic.Next, p.soft, size = 20.dp)
-    }
+    } }
 }
 
+fun archive(med: Medicine) {
+    val (d, undo) = putMed(Repo.now.data, med.copy(archived = if (med.isArchived) null else true))
+    Repo.update { it.copy(meds = d.meds) }
+    toast(if (med.isArchived) "${med.name} is back" else "${med.name} archived") { Repo.edit(undo) }
+}
+
+fun remove(med: Medicine) {
+    val (d, undo) = deleteMed(Repo.now.data, med.id)
+    Repo.update { it.copy(meds = d.meds, logs = d.logs) }
+    toast("${med.name} deleted") { Repo.edit(undo) }
+}

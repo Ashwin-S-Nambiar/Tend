@@ -29,10 +29,10 @@ class MainActivity : ComponentActivity() {
         Repo.init(this)
         // Our own splash draws the same frame, so the system one leaves at once with no fade.
         system.setOnExitAnimationListener { it.remove() }
-        splash = savedInstanceState == null && Repo.now.settings.onboarded
+        splash = savedInstanceState == null
         reduced = reducedMotion(this)
         use24h = DateFormat.is24HourFormat(this)
-        if (intent?.data?.host == "debug") debug(intent?.data?.lastPathSegment)
+        if (intent?.data?.host == "debug") Sample.run(this, intent?.data?.lastPathSegment)
         else if (savedInstanceState == null) Nav.deepLink(intent?.data)
         bars(true)
         setContent {
@@ -50,8 +50,6 @@ class MainActivity : ComponentActivity() {
         )
     }
 
-    private fun debug(what: String?) = if (what == "widgets") Sample.renderWidgets(this) else Sample.load(night = what == "night")
-
     override fun onResume() {
         super.onResume()
         reduced = reducedMotion(this)
@@ -67,6 +65,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (intent.data?.host == "debug") debug(intent.data?.lastPathSegment) else Nav.deepLink(intent.data)
+        if (intent.data?.host == "debug") Sample.run(this, intent.data?.lastPathSegment) else Nav.deepLink(intent.data)
     }
 }

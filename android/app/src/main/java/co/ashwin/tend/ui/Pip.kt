@@ -97,7 +97,7 @@ private class Rig(mood: Mood) {
         when (mood) {
             Mood.Due -> { w = floatArrayOf(14f, 14f); h = floatArrayOf(30f, 30f); gx = -5f; gy = 7f }
             Mood.Nudge -> { w = floatArrayOf(15f, 15f); h = floatArrayOf(29f, 29f); gx = 0f; gy = 1f }
-            Mood.Hello, Mood.Taken -> { k = 1f; span = 26f; sw = 8f; gx = 0f; gy = -2f; blink = false }
+            Mood.Hello, Mood.Taken -> { k = 1f; span = 19f; sw = 7.5f; gx = 0f; gy = -2f; blink = false }
             Mood.Done -> { k = 0.8f; span = 23f; sw = 7f; gx = 0f; gy = -1f; blink = false }
             Mood.Skipped -> { w = floatArrayOf(12f, 12f); h = floatArrayOf(17f, 17f); gx = 6f; gy = 9f }
             Mood.Low -> {

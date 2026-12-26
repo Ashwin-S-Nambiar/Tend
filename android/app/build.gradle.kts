@@ -79,6 +79,7 @@ dependencies {
     implementation(libs.lifecycle.runtime.compose)
     implementation(libs.serialization.json)
     implementation(libs.coroutines.android)
+    implementation(libs.backdrop)
     implementation(libs.mlkit.text)
     testImplementation(libs.junit)
 }

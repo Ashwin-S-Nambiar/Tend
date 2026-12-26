@@ -50,6 +50,7 @@ enum class Ic(vararg val d: String) {
     Globe(circle(12f, 12f, 8f), "M4 12h16M12 4c2.5 2.5 3.5 5 3.5 8s-1 5.5-3.5 8c-2.5-2.5-3.5-5-3.5-8s1-5.5 3.5-8Z"),
     Copy(rect(8f, 8f, 11f, 11f, 3f), "M5 15V7a2 2 0 0 1 2-2h8"),
     Card(rect(3.5f, 5.5f, 17f, 13f, 3.5f), "M7.5 10h5M7.5 14h9"),
+    Filter("M5 7h14M8 12h8M10.5 17h3"),
     Clock(circle(12f, 12f, 8f), "M12 8v4h3"),
     Camera(rect(3.5f, 7f, 17f, 12.5f, 3.5f), circle(12f, 13.2f, 3.4f), "M9 7l1.2-2.2h3.6L15 7"),
     Phone(rect(6f, 3f, 12f, 18f, 3f), "M10.5 17.5h3"),

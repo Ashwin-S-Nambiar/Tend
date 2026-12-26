@@ -1,5 +1,8 @@
 package co.ashwin.tend.ui.screens
 
+import co.ashwin.tend.ui.edge
+import co.ashwin.tend.ui.softShadow
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -54,6 +57,7 @@ import co.ashwin.tend.ui.Btn
 import co.ashwin.tend.ui.Ic
 import co.ashwin.tend.ui.Icon
 import co.ashwin.tend.ui.Kind
+import co.ashwin.tend.ui.Line
 import co.ashwin.tend.ui.LocalPalette
 import co.ashwin.tend.ui.MedRow
 import co.ashwin.tend.ui.Mood
@@ -108,7 +112,8 @@ fun DoseSheet(due: String, onDone: () -> Unit) {
                     Btn(
                         label,
                         Modifier.fillMaxWidth(),
-                        if (upcoming) Kind.Soft else Kind.Primary,
+                        Kind.Primary,
+                        icon = Ic.Check,
                         enabled = chosen.isNotEmpty(),
                         label = "$label. Long-press for taken at another time",
                         onLongClick = { late = true },
@@ -137,7 +142,7 @@ fun DoseSheet(due: String, onDone: () -> Unit) {
         if (slot == null) {
             Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Pip(Mood.Lost, size = 112.dp)
-                Txt("This dose moved", display(24, 800, 1.15f, p.ink).copy(textAlign = TextAlign.Center), Modifier.semantics { heading() })
+                Line("This dose moved", display(24, 800, 1.15f, p.ink).copy(textAlign = TextAlign.Center), Modifier.semantics { heading() })
                 Txt("It isn't on your schedule any more. Today has the latest.", body(16, 400, 1.4f, p.soft).copy(textAlign = TextAlign.Center))
                 Btn("Back to today", Modifier.padding(top = 12.dp)) { close() }
             }
@@ -159,7 +164,7 @@ fun DoseSheet(due: String, onDone: () -> Unit) {
                             index = i,
                             state = if (st.logged) st else null,
                             extra = if (st.logged && log?.at != null && st == co.ashwin.tend.core.DoseState.Taken) "taken ${fmtTime(log.at)}"
-                            else listOfNotNull(med.food?.let { FOOD_TEXT[it] }, c?.total?.let { "day ${c.n} of $it" }).joinToString(" · ").ifEmpty { null },
+                            else med.food?.let { FOOD_TEXT[it] } ?: c?.total?.let { "day ${c.n} of $it" },
                         )
                         if (st.logged) {
                             Btn("Clear", kind = Kind.Soft, small = true, label = "Clear ${med.name}") { act(unlog(Repo.now.data, d)) }
@@ -168,18 +173,18 @@ fun DoseSheet(due: String, onDone: () -> Unit) {
                             val bg by animateColorAsState(if (on) p.pipDeep else p.milk, tween(150), label = "box")
                             Box(
                                 Modifier
-                                    .size(56.dp)
+                                    .size(48.dp, 56.dp)
                                     .tap(role = Role.Checkbox) {
                                         Feels.haptic(Haptic.Tick)
                                         off = if (on) off + d.medId else off - d.medId
                                     }
                                     .semantics { toggleableState = ToggleableState(on); contentDescription = "Include ${med.name}" }
-                                    .background(p.milk, RoundedCornerShape(16.dp)),
+                                    .background(p.milk, RoundedCornerShape(20.dp)),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Box(
-                                    Modifier.size(28.dp).background(bg, RoundedCornerShape(9.dp))
-                                        .then(if (on) Modifier else Modifier.border(2.dp, p.lineStrong, RoundedCornerShape(9.dp))),
+                                    Modifier.size(28.dp).background(bg, CircleShape)
+                                        .then(if (on) Modifier else Modifier.border(2.dp, p.lineStrong, CircleShape)),
                                     contentAlignment = Alignment.Center,
                                 ) { if (on) Icon(Ic.Check, p.onPip, size = 18.dp, stroke = 2.6f) }
                             }
@@ -211,11 +216,11 @@ private fun Head(slot: Slot) {
             poke = true,
         )
         Column(Modifier.weight(1f)) {
-            Txt(
+            Line(
                 "${slot.label} · ${if (slot.state == GroupState.Upcoming) "at" else "due"} ${fmtTime(slot.key)}${if (whenText == "today") "" else ", $whenText"}",
                 display(14, 700, 1.25f, p.pipInk),
             )
-            Txt(
+            Line(
                 when {
                     slot.state == GroupState.Done -> "All logged"
                     n == 1 -> "Time for ${first?.name ?: "your medicine"}"
@@ -236,13 +241,13 @@ private fun SmallAction(title: String, sub: String?, label: String, modifier: Mo
             .heightIn(min = 56.dp)
             .tap(enabled, label = label, onClick = onClick)
             .semantics(mergeDescendants = true) { contentDescription = label }
-            .background(p.milk, RoundedCornerShape(14.dp))
+            .softShadow(CircleShape).background(p.milk, CircleShape).edge(CircleShape)
             .padding(horizontal = 6.dp, vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Txt(title, display(15, 700, 1.2f, p.ink.copy(alpha = if (enabled) 1f else 0.5f)).copy(textAlign = TextAlign.Center))
-        sub?.let { Txt(it, body(12, 500, 1.2f, p.soft)) }
+        Line(title, display(15, 700, 1.2f, p.ink.copy(alpha = if (enabled) 1f else 0.5f)).copy(textAlign = TextAlign.Center))
+        sub?.let { Line(it, body(12, 500, 1.2f, p.soft)) }
     }
 }
 

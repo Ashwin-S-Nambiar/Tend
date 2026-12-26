@@ -94,10 +94,7 @@ fun DrawScope.drawScene(scene: Scene, palette: Palette, drift: Float = 0f) {
         Scene.Evening -> {
             val d = (min * 0.3f).coerceIn(56 * dp, 190 * dp)
             val right = (w * 0.04f).coerceIn(-20 * dp, 120 * dp)
-            val cy = h * 0.72f
-            clipRect(0f, 0f, w, cy) {
-                drawCircle(palette.orb(scene), d / 2, Offset(w - right - d / 2, cy))
-            }
+            drawCircle(palette.orb(scene), d / 2, Offset(w - right - d / 2, h * 0.76f))
         }
         else -> {
             val d = (min * 0.3f).coerceIn(56 * dp, 190 * dp)

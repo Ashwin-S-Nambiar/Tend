@@ -109,6 +109,8 @@ object Nav {
                 else -> { go(Tab.Medicines); push(Route.Medicine(id)) }
             }
             "history" -> go(Tab.History)
+            "medicines" -> go(Tab.Medicines)
+            "you" -> go(Tab.You)
         }
     }
 }

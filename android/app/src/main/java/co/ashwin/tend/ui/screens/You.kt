@@ -1,5 +1,8 @@
 package co.ashwin.tend.ui.screens
 
+import co.ashwin.tend.ui.GlassMenu
+import co.ashwin.tend.ui.TitleRow
+import co.ashwin.tend.ui.LocalBottom
 import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -68,6 +71,7 @@ import co.ashwin.tend.core.fmtDay
 import co.ashwin.tend.core.fmtHere
 import co.ashwin.tend.core.fmtTime
 import co.ashwin.tend.core.readBackup
+import co.ashwin.tend.core.scheduleParts
 import co.ashwin.tend.core.scheduleText
 import co.ashwin.tend.core.zoneName
 import co.ashwin.tend.data.Repo
@@ -82,6 +86,7 @@ import co.ashwin.tend.ui.Icon
 import co.ashwin.tend.ui.IconBtn
 import co.ashwin.tend.ui.Kind
 import co.ashwin.tend.ui.Label
+import co.ashwin.tend.ui.Line
 import co.ashwin.tend.ui.LocalLayout
 import co.ashwin.tend.ui.LocalPalette
 import co.ashwin.tend.ui.Mood
@@ -150,8 +155,8 @@ private fun Row(icon: Ic, label: String, hint: String?, onClick: () -> Unit) {
     ) {
         Box(Modifier.size(40.dp).background(p.milk, RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) { Icon(icon, p.ink, size = 20.dp) }
         Column(Modifier.weight(1f)) {
-            Txt(label, body(16, 600, 1.3f, p.ink))
-            hint?.let { Txt(it, body(14, 400, 1.35f, p.soft)) }
+            Line(label, body(16, 600, 1.3f, p.ink))
+            hint?.let { Line(it, body(14, 400, 1.35f, p.soft)) }
         }
         Icon(Ic.Next, p.soft, size = 18.dp)
     }
@@ -203,64 +208,64 @@ fun YouScreen(top: Dp) {
     }
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = if (l.narrow) 12.dp else if (l.phone) 16.dp else 32.dp).padding(top = top + 12.dp, bottom = 40.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = if (l.narrow) 12.dp else if (l.phone) 16.dp else 32.dp).padding(top = top + 8.dp, bottom = LocalBottom.current),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(Modifier.widthIn(max = 640.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-            Txt("You", display(if (l.phone) 32 else 40, 800, 1.1f, p.ink), Modifier.padding(horizontal = 4.dp).semantics { heading() })
+            TitleRow("You")
 
-            CardBox {
+            CardBox(padding = 12.dp) {
                 val on = perms.notify && perms.exact
                 androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Pip(if (on) Mood.Done else Mood.Nudge, size = 56.dp)
                     Column(Modifier.weight(1f)) {
-                        Txt(if (on) "Reminders are on" else "Reminders", body(17, 700, 1.3f, p.ink), Modifier.semantics { heading() })
+                        Line(if (on) "Reminders are on" else "Reminders", body(17, 700, 1.3f, p.ink), Modifier.semantics { heading() })
                         Txt(
                             when {
-                                !perms.notify -> "Allow notifications so Tend can tap you on the shoulder at each scheduled time."
-                                !perms.exact -> "Reminders may arrive a few minutes late. Allow alarms on the minute to keep them on time."
-                                else -> "An alarm at each time, then a follow-up 30 min later if nothing is logged."
+                                !perms.notify -> "Allow notifications to start."
+                                !perms.exact -> "Allow exact alarms so none run late."
+                                else -> "Again after 30 min if missed."
                             },
                             body(14, 400, 1.35f, p.soft),
                         )
                     }
                 }
                 if (!perms.notify) Btn("Turn on reminders", Modifier.fillMaxWidth(), icon = Ic.Bell) { askNotify() }
-                else if (!perms.exact) Btn("Allow alarms on the minute", Modifier.fillMaxWidth(), icon = Ic.Alarm) { Permissions.exactAlarmSettings(context) }
+                else if (!perms.exact) Btn("Allow exact alarms", Modifier.fillMaxWidth(), icon = Ic.Alarm) { Permissions.exactAlarmSettings(context) }
                 if (Permissions.needsAutostart && !perms.battery) {
-                    Row(Ic.Phone, "Keep running in the background", "Your phone can stop reminders to save battery. Allow Tend to start in the background.") {
+                    Row(Ic.Phone, "Run in the background", "So reminders aren't stopped") {
                         Permissions.backgroundSettings(context)
                     }
                 }
                 SwitchRow(
                     !s.settings.hideNames,
                     { v -> Repo.settings { it.copy(hideNames = !v) } },
-                    "Show names on the lock screen",
-                    if (s.settings.hideNames) "Locked, it says \"Time for your 8:00 AM medicines\"" else "Reminders name each medicine",
+                    "Names when locked",
+                    if (s.settings.hideNames) "Only the time shows" else "Each medicine by name",
                     Ic.Lock,
                 )
                 SwitchRow(
                     s.settings.refillAlerts,
                     { v -> Repo.settings { it.copy(refillAlerts = v) } },
                     "Refill reminders",
-                    if (s.settings.refillAlerts) "A nudge when a supply is about to run out" else "Shown on Today only",
+                    if (s.settings.refillAlerts) "When a supply runs low" else "Shown on Today only",
                     Ic.Bell,
                 )
-                Row(Ic.Sound, "Reminder sound and vibration", "Opens Android's notification settings") { Permissions.notificationSettings(context, Alarms.CH_DOSES) }
+                Row(Ic.Sound, "Sound and vibration", "In Android's settings") { Permissions.notificationSettings(context, Alarms.CH_DOSES) }
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 H2("Your day")
                 CardBox(padding = 12.dp) {
-                    Row(Ic.Routines, "Meal & sleep times", "When you wake, eat and sleep") { Nav.push(Route.MealTimes) }
+                    Row(Ic.Routines, "Meal & sleep times", "When you wake, eat, sleep") { Nav.push(Route.MealTimes) }
                     TravelSettings()
                 }
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 H2("Look and sound")
-                CardBox {
-                    Label("Theme")
+                CardBox(padding = 12.dp) {
+                    Label("Theme", Modifier.padding(start = 4.dp, top = 4.dp))
                     Segmented(
                         "Theme", s.settings.theme,
                         listOf(Opt(Theme.System, "System"), Opt(Theme.Light, "Light"), Opt(Theme.Dark, "Night")),
@@ -268,7 +273,7 @@ fun YouScreen(top: Dp) {
                     )
                     SwitchRow(
                         s.settings.sound, { v -> Repo.settings { it.copy(sound = v) } },
-                        "In-app sounds", "Chimes when you log a dose. Reminder sound follows your phone's settings.",
+                        "In-app sounds", "A chime when you log",
                         if (s.settings.sound) Ic.Sound else Ic.Mute,
                     )
                 }
@@ -277,10 +282,10 @@ fun YouScreen(top: Dp) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 H2("Share and keep")
                 CardBox(padding = 12.dp) {
-                    Row(Ic.Card, "My medicines card", "Share a list with your doctor") { card = true }
-                    Row(Ic.Calendar, "Add to calendar", "The next 30 days as calendar alerts") { saveIcs.launch("tend.ics") }
-                    Row(Ic.Download, "Back up", "Save everything to a file, or Google Drive") { saveBackup.launch("tend-${dayKey()}.json") }
-                    Row(Ic.Upload, "Restore", "Open a Tend backup file") { restore.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }
+                    Row(Ic.Card, "My medicines card", "A list for your doctor") { card = true }
+                    Row(Ic.Calendar, "Add to calendar", "The next 30 days as alerts") { saveIcs.launch("tend.ics") }
+                    Row(Ic.Download, "Back up", "Save everything to a file") { saveBackup.launch("tend-${dayKey()}.json") }
+                    Row(Ic.Upload, "Restore", "Open a Tend backup") { restore.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }
                 }
             }
 
@@ -311,8 +316,8 @@ private fun TravelSettings() {
     SwitchRow(
         t.keepHome,
         { v -> Repo.settings { it.copy(travel = it.travel.copy(mode = if (v) "home" else "local")) } },
-        "Keep home time when travelling",
-        if (t.keepHome) "Doses stay on ${zoneName(t.home)} time wherever you are" else "Doses follow the clock wherever you are",
+        "Keep home time",
+        if (t.keepHome) "Doses stay on ${zoneName(t.home)} time" else "Doses follow local time",
         Ic.Globe,
     )
     if (t.keepHome) Column(Modifier.padding(start = 56.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -321,7 +326,7 @@ private fun TravelSettings() {
             Modifier.fillMaxWidth().heightIn(min = 52.dp).tap { picking = true }.background(p.milk, RoundedCornerShape(16.dp)).padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Txt(t.home.replace('_', ' '), body(16, 500, 1.3f, p.ink), Modifier.weight(1f))
+            Line(t.home.replace('_', ' '), body(16, 500, 1.3f, p.ink), Modifier.weight(1f))
             Icon(Ic.Next, p.soft, size = 18.dp)
         }
         if (t.home != here) {
@@ -347,7 +352,7 @@ private fun ZonePicker(open: Boolean, onClose: () -> Unit, current: String, onPi
         label = "Home time zone",
         detents = true,
         header = {
-            Txt("Home time zone", display(22, 800, 1.15f, p.ink), Modifier.padding(top = 4.dp, bottom = 8.dp))
+            Line("Home time zone", display(22, 800, 1.15f, p.ink), Modifier.padding(top = 4.dp, bottom = 8.dp))
             Field(q, { q = it }, null, placeholder = "Search a city", imeAction = ImeAction.Search)
             androidx.compose.foundation.layout.Spacer(Modifier.size(8.dp))
         },
@@ -358,7 +363,7 @@ private fun ZonePicker(open: Boolean, onClose: () -> Unit, current: String, onPi
                     .background(if (z == current) p.pipWash else p.milk, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Txt(z.replace('_', ' '), body(16, if (z == current) 700 else 500, 1.3f, if (z == current) p.pipInk else p.ink), Modifier.weight(1f))
+                Line(z.replace('_', ' '), body(16, if (z == current) 700 else 500, 1.3f, if (z == current) p.pipInk else p.ink), Modifier.weight(1f))
                 if (z == current) Icon(Ic.Check, p.pipInk, size = 18.dp)
             }
         }
@@ -379,7 +384,7 @@ private fun DoctorCard(open: Boolean, onClose: () -> Unit, meds: List<Medicine>)
         label = "My medicines card",
         detents = true,
         header = {
-            Txt("My medicines", display(24, 800, 1.15f, p.ink), Modifier.padding(top = 4.dp).semantics { heading() })
+            Line("My medicines", display(24, 800, 1.15f, p.ink), Modifier.padding(top = 4.dp).semantics { heading() })
             Txt("As of $date", body(16, 400, 1.4f, p.soft), Modifier.padding(bottom = 8.dp))
         },
         footer = {
@@ -388,7 +393,7 @@ private fun DoctorCard(open: Boolean, onClose: () -> Unit, meds: List<Medicine>)
                     context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("My medicines", text))
                     if (Build.VERSION.SDK_INT < 33) toast("Copied the list")
                 }
-                Btn("Share", Modifier.weight(2f), icon = Ic.Share) { choose = true }
+                Btn("Share", Modifier.weight(1.4f), icon = Ic.Share) { choose = true }
             }
         },
     ) {
@@ -400,14 +405,16 @@ private fun DoctorCard(open: Boolean, onClose: () -> Unit, meds: List<Medicine>)
             ) {
                 PillChip(m.look, m.form, tile = p.card)
                 Column(Modifier.weight(1f)) {
-                    Txt(m.name, body(16, 700, 1.3f, p.ink))
-                    Txt(doseLine(m), body(15, 400, 1.35f, p.ink))
-                    Txt(scheduleText(m.schedule), body(15, 400, 1.35f, p.soft))
+                    Line(m.name, body(16, 700, 1.3f, p.ink))
+                    Line(doseLine(m), body(15, 400, 1.35f, p.ink))
+                    val (days, times) = scheduleParts(m.schedule)
+                    Line(days, body(15, 400, 1.35f, p.soft))
+                    times?.let { Line(it, body(15, 400, 1.35f, p.soft)) }
                 }
             }
         }
     }
-    co.ashwin.tend.ui.ActionSheet(
+    GlassMenu(
         open = choose,
         onClose = { choose = false },
         title = "Share my medicines",
@@ -418,9 +425,9 @@ private fun DoctorCard(open: Boolean, onClose: () -> Unit, meds: List<Medicine>)
     )
 }
 
-private fun shareText(context: Context, text: String) {
-    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text).putExtra(Intent.EXTRA_SUBJECT, "My medicines")
-    context.startActivity(Intent.createChooser(send, "Share my medicines").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+internal fun shareText(context: Context, text: String, title: String = "My medicines") {
+    val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text).putExtra(Intent.EXTRA_SUBJECT, title)
+    context.startActivity(Intent.createChooser(send, "Share").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }
 
 /** Draws the card as a tall image in Tend's colours, for messaging apps that drop long text. */
@@ -492,8 +499,8 @@ fun MealTimesScreen(top: Dp) {
                 ) {
                     SceneIcon(ROUTINE_SCENE.getValue(r))
                     Column(Modifier.weight(1f)) {
-                        Txt(ROUTINE_NAME.getValue(r), body(16, 600, 1.3f, p.ink))
-                        if (count > 0) Txt("$count ${if (count == 1) "medicine" else "medicines"}", body(13, 400, 1.3f, p.soft))
+                        Line(ROUTINE_NAME.getValue(r), body(16, 600, 1.3f, p.ink))
+                        if (count > 0) Line("$count ${if (count == 1) "medicine" else "medicines"}", body(13, 400, 1.3f, p.soft))
                     }
                     TimeField("${ROUTINE_NAME.getValue(r)} time", value, { v ->
                         set(r) { if (field == "weekend") it.copy(weekend = v) else it.copy(weekday = v) }
@@ -505,13 +512,13 @@ fun MealTimesScreen(top: Dp) {
     }
 
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = if (l.narrow) 12.dp else 16.dp).padding(top = top + 8.dp, bottom = 32.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = if (l.narrow) 12.dp else 16.dp).padding(top = top + 8.dp, bottom = LocalBottom.current),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(Modifier.widthIn(max = 640.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
-            androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                IconBtn(Ic.Back, "Back to You", tone = null) { Nav.pop() }
-                Txt("Meal & sleep times", display(if (l.narrow) 24 else 28, 800, 1.15f, p.ink), Modifier.weight(1f).semantics { heading() })
+            androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                IconBtn(Ic.Back, "Back to You") { Nav.pop() }
+                Line("Meal & sleep times", display(if (l.narrow) 24 else 28, 800, 1.15f, p.ink), Modifier.weight(1f).semantics { heading() })
             }
             Txt(
                 "These times are shared by medicines linked to meals, waking or bedtime. Fixed clock reminders stay at their own times.",
@@ -519,7 +526,7 @@ fun MealTimesScreen(top: Dp) {
                 Modifier.padding(horizontal = 4.dp),
             )
             CardBox {
-                Txt(if (weekend) "Weekdays" else "Every day", body(17, 700, 1.3f, p.ink))
+                Line(if (weekend) "Weekdays" else "Every day", body(17, 700, 1.3f, p.ink))
                 rows("weekday")
             }
             CardBox {
@@ -527,7 +534,7 @@ fun MealTimesScreen(top: Dp) {
                     Repo.settings { st ->
                         st.copy(routines = ROUTINE_ORDER.map { get(it) }.map { r -> if (on) r.copy(weekend = r.weekend ?: r.weekday) else r.copy(weekend = null) })
                     }
-                }, "Different on weekends", "Saturday and Sunday get their own times", Ic.Calendar)
+                }, "Different on weekends", "Saturday and Sunday", Ic.Calendar)
                 if (weekend) rows("weekend")
             }
         }

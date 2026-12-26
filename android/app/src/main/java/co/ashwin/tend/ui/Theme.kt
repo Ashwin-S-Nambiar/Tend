@@ -46,7 +46,10 @@ data class Palette(
     val scrim: Color,
     val danger: Color,
     val dark: Boolean,
-)
+    val raised: Boolean = false,
+) {
+    val lifted get() = if (raised) this else copy(milk = card, card = milk, raised = true)
+}
 
 val Light = Palette(
     milk = Color(0xFFFAF7F3),
@@ -96,8 +99,6 @@ val Dark = Light.copy(
     dark = true,
 )
 
-/** Onboarding sits on Pip's yellow, in the light palette whatever the theme. */
-val Welcome = Light.copy(soft = Color(0xFF4C5361), pipWash = Color(0x99FFFFFF))
 
 val LocalPalette = staticCompositionLocalOf { Light }
 val LocalReducedMotion = staticCompositionLocalOf { false }

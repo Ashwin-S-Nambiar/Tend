@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
@@ -47,6 +48,7 @@ import androidx.compose.runtime.snapshotFlow
 import kotlinx.coroutines.flow.first
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.focusable
@@ -65,6 +67,7 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.unit.Velocity
+import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -99,13 +102,13 @@ fun OverlayHost(overlays: Overlays) {
 }
 
 @Composable
-private fun Portal(content: @Composable () -> Unit) {
+internal fun Portal(raise: Boolean = true, content: @Composable () -> Unit) {
     val host = LocalOverlays.current
     // A sheet keeps the palette of the screen that opened it, though it draws in the root host.
     val palette = LocalPalette.current
     val latest by rememberUpdatedState(content)
     val latestPalette by rememberUpdatedState(palette)
-    val id = remember { host.add { CompositionLocalProvider(LocalPalette provides latestPalette) { latest() } } }
+    val id = remember { host.add { CompositionLocalProvider(LocalPalette provides if (raise) latestPalette.lifted else latestPalette) { latest() } } }
     DisposableEffect(Unit) { onDispose { host.remove(id) } }
 }
 
@@ -284,10 +287,23 @@ private fun SheetFrame(
                 .pointerInput(Unit) { detectTapGestures { requestClose() } }
                 .semantics { contentDescription = "Close"; traversalIndex = 1f },
         )
-        val shape = if (wide) RoundedCornerShape(28.dp) else RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
-        // While the keyboard is up it covers the navigation bar, so the bar's inset no longer applies.
-        val keyboardUp = WindowInsets.ime.getBottom(density) > 0
-        val nav = if (keyboardUp) 0.dp else WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val full = !wide && (detents || page != null)
+        val shape = if (full) RoundedCornerShape(topStart = 36.dp, topEnd = 36.dp) else RoundedCornerShape(36.dp)
+        val ime = with(density) { WindowInsets.ime.getBottom(density).toDp() }
+        val nav = (WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() - ime).coerceAtLeast(0.dp)
+        if (full) {
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .graphicsLayer {
+                        translationY = size.height + if (offset.value == Float.MAX_VALUE) maxH else offset.value
+                        alpha = if (reduced) fade.value else 1f
+                    }
+                    .height(ime)
+                    .background(p.card),
+            )
+        }
         Column(
             Modifier
                 .align(if (wide) Alignment.Center else Alignment.BottomCenter)
@@ -309,7 +325,9 @@ private fun SheetFrame(
                         translationY = if (offset.value == Float.MAX_VALUE) maxH else offset.value
                     }
                 }
-                .background(p.card, shape)
+                .then(if (wide || full) Modifier else Modifier.padding(8.dp))
+                .then(if (full) Modifier.background(p.card, shape) else Modifier.glass(shape, p.card.copy(alpha = if (p.dark) 0.82f else 0.8f), blur = 20.dp, shade = 0.18f))
+                .clip(shape)
                 .pointerInput(Unit) { detectTapGestures { } }
                 .semantics {
                     paneTitle = label
@@ -317,7 +335,7 @@ private fun SheetFrame(
                 }
                 .nestedScroll(nested),
         ) {
-            Column(drag.padding(horizontal = 16.dp).padding(top = 8.dp).focusRequester(focus).focusable()) {
+            Column(drag.padding(horizontal = 18.dp).padding(top = 10.dp).focusRequester(focus).focusable()) {
                 if (!wide) {
                     Box(Modifier.fillMaxWidth().padding(bottom = 4.dp), contentAlignment = Alignment.Center) {
                         Box(Modifier.size(40.dp, 5.dp).background(p.lineStrong, RoundedCornerShape(3.dp)))
@@ -328,15 +346,16 @@ private fun SheetFrame(
             Column(
                 Modifier
                     .weight(1f, fill = false)
+                    .then(if (footer != null) Modifier.fadeFoot(10.dp) else Modifier)
                     .verticalScroll(remember(page) { ScrollState(0) })
-                    .padding(horizontal = 16.dp)
+                    .padding(horizontal = 18.dp)
                     .padding(top = 4.dp, bottom = if (footer == null) 16.dp + nav else 8.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 content = content,
             )
             footer?.let {
                 Column(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 16.dp + if (wide) 0.dp else nav),
+                    Modifier.fillMaxWidth().padding(horizontal = 18.dp).padding(top = 8.dp, bottom = 16.dp + if (wide) 0.dp else nav),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     content = it,
                 )
@@ -345,39 +364,26 @@ private fun SheetFrame(
     }
 }
 
-data class SheetAction(val label: String, val icon: Ic, val danger: Boolean = false, val onSelect: () -> Unit)
-
-/** A short sheet of large rows, the destructive one in red, and Cancel apart at the bottom. */
 @Composable
-fun ActionSheet(open: Boolean, onClose: () -> Unit, title: String, actions: List<SheetAction>) {
+fun SheetRow(label: String, icon: Ic, danger: Boolean = false, onClick: () -> Unit) {
     val p = LocalPalette.current
-    Sheet(
-        open = open,
-        onClose = onClose,
-        label = title,
-        header = { androidx.compose.foundation.text.BasicText(title, Modifier.padding(top = 4.dp, bottom = 8.dp), style = display(22, 800, 1.15f, p.ink)) },
-        footer = { Btn("Cancel", Modifier.fillMaxWidth(), Kind.Soft) { onClose() } },
+    val color = if (danger) p.danger else p.ink
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .tap(sink = 0.98f, onClick = onClick)
+            .background(p.milk, RoundedCornerShape(20.dp))
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            actions.forEach { a ->
-                val color = if (a.danger) p.danger else p.ink
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 56.dp)
-                        .tap(sink = 0.98f) { onClose(); a.onSelect() }
-                        .background(p.milk, RoundedCornerShape(16.dp))
-                        .padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Icon(a.icon, color, size = 22.dp)
-                    androidx.compose.foundation.text.BasicText(a.label, Modifier.weight(1f), style = body(17, 600, 1.3f, color))
-                }
-            }
-        }
+        Icon(icon, color, size = 22.dp)
+        Line(label, body(17, 600, 1.3f, color), Modifier.weight(1f))
     }
 }
+
+data class SheetAction(val label: String, val icon: Ic?, val danger: Boolean = false, val onSelect: () -> Unit)
 
 @Composable
 fun ProvideWide(wide: Boolean, content: @Composable () -> Unit) = CompositionLocalProvider(LocalWide provides wide, content = content)

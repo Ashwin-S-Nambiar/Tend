@@ -1,7 +1,6 @@
 package co.ashwin.tend
 
-/** Release builds never load sample data or render debug widgets. */
+/** Release builds never load sample data, reset anything or render debug widgets. */
 object Sample {
-    fun load(night: Boolean = false) = Unit
-    fun renderWidgets(context: android.content.Context) = Unit
+    fun run(context: android.content.Context, what: String?) = Unit
 }

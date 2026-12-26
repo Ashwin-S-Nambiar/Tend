@@ -63,6 +63,9 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.shadow.Shadow
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -112,17 +115,20 @@ fun Modifier.tap(
     )
     val dim by animateFloatAsState(if (pressed && enabled && reduced) 0.7f else 1f, tween(80), label = "dim")
     val p = LocalPalette.current
+    val spot = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    fun mark() { spot[0]?.takeIf { it.isAttached }?.let { Anchor.rect = it.boundsInWindow() } }
     this
+        .onGloballyPositioned { spot[0] = it }
         .graphicsLayer { scaleX = scale; scaleY = scale; alpha = dim }
-        .then(if (focused) Modifier.border(2.dp, p.pipInk, RoundedCornerShape(12.dp)) else Modifier)
+        .then(if (focused) Modifier.border(2.dp, p.pipInk, CircleShape) else Modifier)
         .combinedClickable(
             interactionSource = source,
             indication = null,
             enabled = enabled,
             role = role,
             onClickLabel = label,
-            onLongClick = onLongClick?.let { l -> { Feels.haptic(Haptic.Thud); l() } },
-            onClick = onClick,
+            onLongClick = onLongClick?.let { l -> { mark(); Feels.haptic(Haptic.Thud); l() } },
+            onClick = { mark(); onClick() },
         )
 }
 
@@ -150,20 +156,22 @@ fun Btn(
         Kind.Ghost -> p.card
     }
     val fg = foreground ?: if (kind == Kind.Primary) p.onPip else p.ink
-    val shape = RoundedCornerShape(if (small) 14.dp else 18.dp)
+    val shape = CircleShape
     Row(
         modifier
             .heightIn(min = if (small) 44.dp else 52.dp)
             .alpha(if (enabled) 1f else 0.5f)
             .tap(enabled, label = label, onLongClick = onLongClick, onClick = onClick)
             .then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier)
+            .then(if (kind == Kind.Primary) Modifier else Modifier.softShadow(shape))
             .background(bg, shape)
-            .padding(horizontal = if (small) 14.dp else 18.dp, vertical = if (small) 8.dp else 10.dp),
+            .then(if (kind == Kind.Primary) Modifier.sheen(shape) else Modifier.edge(shape))
+            .padding(horizontal = if (small) 16.dp else 20.dp, vertical = if (small) 8.dp else 10.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         icon?.let { Icon(it, fg, size = 20.dp) }
-        Text(text, style = display(if (small) 15 else 17, 700, 1.2f, fg).copy(textAlign = TextAlign.Center))
+        Line(text, display(if (small) 15 else 17, 700, 1.2f, fg).copy(textAlign = TextAlign.Center), Modifier.weight(1f, fill = false))
         trailing?.let { Icon(it, fg, size = 18.dp) }
     }
 }
@@ -175,8 +183,7 @@ fun IconBtn(
     modifier: Modifier = Modifier,
     tone: Color? = LocalPalette.current.card,
     tint: Color = LocalPalette.current.ink,
-    size: Dp = 44.dp,
-    shadow: Boolean = false,
+    size: Dp = 46.dp,
     onClick: () -> Unit,
 ) {
     Box(
@@ -184,8 +191,7 @@ fun IconBtn(
             .size(size)
             .tap(label = label, onClick = onClick)
             .semantics { contentDescription = label }
-            .then(if (shadow) Modifier.softShadow(RoundedCornerShape(14.dp)) else Modifier)
-            .then(if (tone != null) Modifier.background(tone, RoundedCornerShape(14.dp)) else Modifier),
+            .then(if (tone != null) Modifier.softShadow(CircleShape).background(tone, CircleShape).edge(CircleShape) else Modifier),
         contentAlignment = Alignment.Center,
     ) { Icon(icon, tint, size = 22.dp) }
 }
@@ -199,7 +205,7 @@ fun Modifier.softShadow(shape: Shape): Modifier = composed {
 }
 
 @Composable
-fun CardBox(modifier: Modifier = Modifier, padding: Dp = 16.dp, radius: Dp = 24.dp, content: @Composable ColumnScope.() -> Unit) {
+fun CardBox(modifier: Modifier = Modifier, padding: Dp = 16.dp, radius: Dp = 26.dp, content: @Composable ColumnScope.() -> Unit) {
     val p = LocalPalette.current
     val shape = RoundedCornerShape(radius)
     Column(
@@ -211,23 +217,19 @@ fun CardBox(modifier: Modifier = Modifier, padding: Dp = 16.dp, radius: Dp = 24.
 
 @Composable
 fun H2(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text,
-        modifier.padding(horizontal = 4.dp).semantics { heading() },
-        style = display(16, 700, 1.25f, LocalPalette.current.soft),
-    )
+    Line(text, display(16, 700, 1.25f, LocalPalette.current.soft), modifier.padding(horizontal = 4.dp).semantics { heading() })
 }
 
 @Composable
 fun Label(text: String, modifier: Modifier = Modifier, color: Color = LocalPalette.current.soft) {
-    Text(text, modifier, style = display(14, 700, 1.2f, color))
+    Line(text, display(14, 700, 1.2f, color), modifier)
 }
 
 @Composable
 fun SwitchRow(on: Boolean, onChange: (Boolean) -> Unit, label: String, hint: String? = null, icon: Ic? = null) {
     val p = LocalPalette.current
     val track by animateColorAsState(if (on) p.pipDeep else p.lineStrong, tween(200), label = "track")
-    val x by animateDpAsState(if (on) 18.dp else 0.dp, spring(dampingRatio = 0.8f, stiffness = 700f), label = "knob")
+    val x by animateDpAsState(if (on) 20.dp else 0.dp, spring(dampingRatio = 0.78f, stiffness = 520f), label = "knob")
     Row(
         Modifier
             .fillMaxWidth()
@@ -247,11 +249,11 @@ fun SwitchRow(on: Boolean, onChange: (Boolean) -> Unit, label: String, hint: Str
             }
         }
         Column(Modifier.weight(1f)) {
-            Text(label, style = body(16, 600, 1.3f, p.ink))
-            hint?.let { Text(it, style = body(14, 400, 1.35f, p.soft)) }
+            Line(label, body(16, 600, 1.3f, p.ink))
+            hint?.let { Line(it, body(14, 400, 1.35f, p.soft)) }
         }
-        Box(Modifier.size(48.dp, 30.dp).background(track, CircleShape).padding(3.dp)) {
-            Box(Modifier.offset(x = x).size(24.dp).dropShadow(CircleShape, Shadow(2.dp, color = Color(0x33000000))).background(Color.White, CircleShape))
+        Box(Modifier.size(58.dp, 28.dp).background(track, CircleShape).padding(2.dp)) {
+            Box(Modifier.offset(x = x).size(34.dp, 24.dp).dropShadow(CircleShape, Shadow(4.dp, color = Color(0x33000000), offset = DpOffset(0.dp, 1.dp))).background(Color.White, CircleShape))
         }
     }
 }
@@ -280,7 +282,7 @@ fun <T> Segmented(
         if (o.value != value) { Feels.haptic(Haptic.Tick); Feels.sound(Sound.Tick) }
         onChange(o.value)
     }
-    val minH = if (small) 40.dp else 44.dp
+    val minH = if (small) 38.dp else 40.dp
     val style = body(if (small) 14 else 15, 600, 1.3f)
     if (wrap) {
         FlowRow(
@@ -290,17 +292,18 @@ fun <T> Segmented(
         ) {
             options.forEach { o ->
                 val on = o.value == value
-                val bg by animateColorAsState(if (on) p.ink else tone, tween(150), label = "seg")
-                val fg by animateColorAsState(if (on) p.milk else p.ink, tween(150), label = "segfg")
+                val bg by animateColorAsState(if (on) p.pipWash else tone, tween(150), label = "seg")
+                val fg by animateColorAsState(if (on) p.pipInk else p.ink, tween(150), label = "segfg")
                 Box(
                     Modifier
                         .heightIn(min = minH)
                         .tap(role = Role.RadioButton) { pick(o) }
                         .semantics { selected = on; o.aria?.let { contentDescription = it } }
-                        .background(bg, RoundedCornerShape(12.dp))
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                        .background(bg, CircleShape)
+                        .then(if (on) Modifier.border(2.dp, p.pip, CircleShape) else Modifier.edge(CircleShape))
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
                     contentAlignment = Alignment.Center,
-                ) { Text(o.label, style = style.copy(color = fg)) }
+                ) { Line(o.label, style.copy(color = fg)) }
             }
         }
         return
@@ -315,26 +318,30 @@ fun <T> Segmented(
         modifier
             .fillMaxWidth()
             .onSizeChanged { width = it.width }
-            .background(tone, RoundedCornerShape(16.dp))
+            .background(p.line, CircleShape)
             .padding(4.dp)
             .drawBehind {
-                if (width > 0) drawRoundRect(p.ink, Offset(x.toPx(), 0f), Size(cell.toPx(), size.height), CornerRadius(12.dp.toPx()))
+                if (width > 0) {
+                    val round = CornerRadius(size.height / 2)
+                    if (!p.dark) drawRoundRect(Color(0x141D2430), Offset(x.toPx(), 1.5.dp.toPx()), Size(cell.toPx(), size.height), round)
+                    drawRoundRect(if (p.dark) Color(0x3DFFFFFF) else Color.White, Offset(x.toPx(), 0f), Size(cell.toPx(), size.height), round)
+                }
             }
             .selectableGroup()
             .semantics { contentDescription = label },
     ) {
         options.forEachIndexed { i, o ->
             val on = i == index
-            val fg by animateColorAsState(if (on) p.milk else p.soft, tween(150), label = "fg")
+            val fg by animateColorAsState(if (on) p.ink else p.soft, tween(150), label = "fg")
             Box(
                 Modifier
                     .weight(1f)
                     .heightIn(min = minH)
                     .tap(role = Role.RadioButton) { pick(o) }
                     .semantics { selected = on; o.aria?.let { contentDescription = it } }
-                    .padding(horizontal = 6.dp, vertical = 8.dp),
+                    .padding(horizontal = 2.dp, vertical = 8.dp),
                 contentAlignment = Alignment.Center,
-            ) { Text(o.label, style = style.copy(color = fg, textAlign = TextAlign.Center)) }
+            ) { Line(o.label, style.copy(color = fg, textAlign = TextAlign.Center)) }
         }
     }
 }
@@ -366,11 +373,11 @@ fun <T> Chips(label: String, values: List<T>, options: List<Opt<T>>, onChange: (
                         toggleableState = ToggleableState(on)
                         o.aria?.let { contentDescription = it }
                     }
-                    .background(bg, RoundedCornerShape(12.dp))
-                    .then(if (on) Modifier.border(2.dp, p.pip, RoundedCornerShape(12.dp)) else Modifier)
-                    .padding(horizontal = 12.dp),
+                    .background(bg, CircleShape)
+                    .then(if (on) Modifier.border(2.dp, p.pip, CircleShape) else Modifier.edge(CircleShape))
+                    .padding(horizontal = 14.dp),
                 contentAlignment = Alignment.Center,
-            ) { Text(o.label, style = body(15, 600, 1.2f, fg)) }
+            ) { Line(o.label, body(15, 600, 1.2f, fg)) }
         }
     }
 }
@@ -385,7 +392,7 @@ fun Stepper(label: String, value: Int, onChange: (Int) -> Unit, min: Int, max: I
     }
     Row(
         Modifier
-            .background(p.milk, RoundedCornerShape(16.dp))
+            .background(p.milk, CircleShape)
             .padding(4.dp)
             .semantics(mergeDescendants = false) {
                 contentDescription = label
@@ -394,10 +401,10 @@ fun Stepper(label: String, value: Int, onChange: (Int) -> Unit, min: Int, max: I
         verticalAlignment = Alignment.CenterVertically,
     ) {
         StepBtn("−", "Less", value > min) { set(value - step) }
-        Text(
+        Line(
             format(value),
-            Modifier.widthIn(min = 96.dp).padding(horizontal = 4.dp),
-            style = display(18, 700, 1.2f, p.ink).copy(textAlign = TextAlign.Center),
+            display(18, 700, 1.2f, p.ink).copy(textAlign = TextAlign.Center),
+            Modifier.weight(1f, fill = false).widthIn(min = 72.dp).padding(horizontal = 4.dp),
         )
         StepBtn("+", "More", value < max) { set(value + step) }
     }
@@ -412,7 +419,9 @@ private fun StepBtn(glyph: String, label: String, enabled: Boolean, onClick: () 
             .alpha(if (enabled) 1f else 0.4f)
             .tap(enabled, label = label, onClick = onClick)
             .semantics { contentDescription = label; if (!enabled) disabled() }
-            .background(p.card, RoundedCornerShape(12.dp)),
+            .softShadow(CircleShape)
+            .background(p.card, CircleShape)
+            .edge(CircleShape),
         contentAlignment = Alignment.Center,
     ) { Text(glyph, style = display(22, 600, 1f, p.ink)) }
 }
@@ -456,14 +465,14 @@ fun Field(
             Modifier
                 .fillMaxWidth()
                 .heightIn(min = if (lines > 1) 84.dp else 52.dp)
-                .clip(RoundedCornerShape(16.dp))
+                .clip(RoundedCornerShape(20.dp))
                 .background(tone)
-                .border(2.dp, ring, RoundedCornerShape(16.dp))
+                .border(2.dp, ring, RoundedCornerShape(20.dp))
                 .padding(horizontal = 16.dp, vertical = if (lines > 1) 12.dp else 0.dp),
             verticalAlignment = if (lines > 1) Alignment.Top else Alignment.CenterVertically,
         ) {
             Box(Modifier.weight(1f)) {
-                if (value.isEmpty()) Text(placeholder, style = textStyle.copy(color = p.soft.copy(alpha = 0.8f)))
+                if (value.isEmpty()) Line(placeholder, textStyle.copy(color = p.soft.copy(alpha = 0.8f)))
                 BasicTextField(
                     value = value,
                     onValueChange = onChange,
@@ -479,7 +488,7 @@ fun Field(
             }
             trailing?.invoke(this)
         }
-        hint?.let { Text(it, style = body(13, 400, 1.35f, p.soft)) }
+        hint?.let { Line(it, body(13, 400, 1.35f, p.soft)) }
     }
 }
 
@@ -509,8 +518,8 @@ fun Optional(title: String, hint: String?, open: Boolean, onToggle: (Boolean) ->
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Column(Modifier.weight(1f)) {
-                Text(title, style = body(15, 700, 1.3f, p.ink))
-                hint?.let { Text(it, style = body(13, 400, 1.35f, p.soft)) }
+                Line(title, body(15, 700, 1.3f, p.ink))
+                hint?.let { Line(it, body(13, 400, 1.35f, p.soft)) }
             }
             Icon(Ic.Plus, p.ink, Modifier.graphicsLayer { rotationZ = turn }, size = 18.dp)
         }

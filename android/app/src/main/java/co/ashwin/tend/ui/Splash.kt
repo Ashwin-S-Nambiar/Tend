@@ -14,16 +14,25 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import co.ashwin.tend.ui.screens.WelcomeStage
+import kotlin.math.hypot
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -35,7 +44,8 @@ import kotlinx.coroutines.delay
  * toward the top of Today. Under reduced motion it only fades.
  */
 @Composable
-fun Splash(night: Boolean, done: () -> Unit) {
+fun Splash(night: Boolean, welcome: Boolean, done: () -> Unit) {
+    var home by remember { mutableStateOf(Rect.Zero) }
     val reduced = LocalReducedMotion.current
     val bg = if (night) Dark.milk else Light.milk
     val tile = if (night) Dark.night2 else Light.sun
@@ -71,6 +81,12 @@ fun Splash(night: Boolean, done: () -> Unit) {
             ).awaitAll()
         }
         delay(120)
+        if (welcome) {
+            lift.animateTo(1f, tween(620, easing = FastOutSlowInEasing))
+            fade.animateTo(0f, tween(160))
+            done()
+            return@LaunchedEffect
+        }
         coroutineScope {
             listOf(
                 async { lift.animateTo(1f, tween(320, easing = Drawer)) },
@@ -87,18 +103,23 @@ fun Splash(night: Boolean, done: () -> Unit) {
             Box(
                 Modifier
                     .size(160.dp)
+                    .onGloballyPositioned { if (home == Rect.Zero) home = it.boundsInRoot() }
                     .graphicsLayer {
+                        if (welcome) return@graphicsLayer
                         val l = lift.value
                         translationX = 60.dp.toPx() * l
                         translationY = -150.dp.toPx() * l
                         val sc = 1f - 0.1f * l
                         scaleX = sc; scaleY = sc
                     }
-                    .clip(CircleShape)
-                    .background(tile),
+                    .drawBehind {
+                        val far = if (welcome) lift.value * hypot(home.center.x, home.center.y) * 1.1f else 0f
+                        drawCircle(tile, size.width / 2 + far)
+                    }
+                    .then(if (welcome) Modifier else Modifier.clip(CircleShape)),
                 contentAlignment = Alignment.Center,
             ) {
-                Canvas(Modifier.size(160.dp).graphicsLayer { alpha = orb.value; translationY = (1 - orb.value) * 46.dp.toPx() }) {
+                Canvas(Modifier.size(160.dp).graphicsLayer { alpha = if (welcome) 0f else orb.value; translationY = (1 - orb.value) * 46.dp.toPx() }) {
                     val c = Offset(size.width * 0.72f, size.height * 0.26f)
                     if (night) drawCircle(Light.star, size.width * 0.12f, c)
                     else drawCircle(Color(0x8CFFE38A), size.width * 0.5f, Offset(size.width / 2, size.height * 1.05f))
@@ -106,9 +127,13 @@ fun Splash(night: Boolean, done: () -> Unit) {
                 Pip(
                     if (night) Mood.Idle else Mood.Hello,
                     Modifier.graphicsLayer {
-                        translationY = pipY.value.dp.toPx()
-                        scaleX = 2f - squash.value
-                        scaleY = squash.value
+                        val to = if (welcome) WelcomeStage.pip else null
+                        val l = if (to == null) 0f else lift.value
+                        val grow = if (to == null) 1f else 1f + (to.width / 114.dp.toPx() - 1f) * l
+                        translationX = if (to == null) 0f else (to.center.x - home.center.x) * l
+                        translationY = pipY.value.dp.toPx() + if (to == null) 0f else (to.center.y - home.center.y - (grow - 1f) * -0.45f * 114.dp.toPx()) * l
+                        scaleX = (2f - squash.value) * grow
+                        scaleY = squash.value * grow
                         transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, 0.95f)
                     },
                     size = 114.dp,
@@ -118,7 +143,7 @@ fun Splash(night: Boolean, done: () -> Unit) {
             }
             BasicText(
                 "Tend",
-                Modifier.padding(top = 20.dp).graphicsLayer { alpha = brand.value * (1 - lift.value); translationY = (1 - brand.value) * 8.dp.toPx() },
+                Modifier.padding(top = 20.dp).graphicsLayer { alpha = brand.value * (1 - lift.value * 3f).coerceAtLeast(0f); translationY = (1 - brand.value) * 8.dp.toPx() },
                 style = display(28, 800, 1.1f, ink),
             )
         }

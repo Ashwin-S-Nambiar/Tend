@@ -9,7 +9,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
@@ -20,7 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -29,7 +28,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -83,9 +81,7 @@ private fun ToastCard(m: ToastMsg) {
         if (Toasts.current.value?.id == m.id) Toasts.dismiss()
     }
     val drag = rememberDraggableState { d -> scope.launch { x.snapTo(x.value + d) } }
-    // The toast is ink on milk in light and milk on ink in dark, so it reads over anything.
-    val bg = p.ink
-    val fg = p.milk
+    val fg = p.ink
     Row(
         Modifier
             .padding(horizontal = 16.dp)
@@ -99,13 +95,13 @@ private fun ToastCard(m: ToastMsg) {
                 } else x.animateTo(0f, spring(1f, 500f))
             })
             .heightIn(min = 52.dp)
-            .background(bg, RoundedCornerShape(18.dp))
+            .glass(CircleShape, p.card.copy(alpha = if (p.dark) 0.78f else 0.74f), blur = 14.dp, shade = 0.18f)
             .semantics { liveRegion = LiveRegionMode.Polite }
-            .padding(start = 18.dp, end = 6.dp),
+            .padding(start = 22.dp, end = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        BasicText(m.text, Modifier.weight(1f).padding(vertical = 14.dp), style = body(15, 600, 1.3f, fg))
+        Line(m.text, body(15, 600, 1.3f, fg), Modifier.weight(1f).padding(vertical = 14.dp))
         m.undo?.let { undo ->
             Box(
                 Modifier
@@ -113,7 +109,7 @@ private fun ToastCard(m: ToastMsg) {
                     .tap(label = "Undo") { undo(); Toasts.dismiss() }
                     .padding(horizontal = 12.dp),
                 contentAlignment = Alignment.Center,
-            ) { BasicText("Undo", style = display(16, 700, 1.2f, if (p.dark) Color(0xFF0B7568) else Color(0xFF2CC1AA))) }
+            ) { BasicText("Undo", style = display(16, 700, 1.2f, p.pipInk)) }
         }
     }
 }

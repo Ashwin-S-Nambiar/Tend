@@ -1,5 +1,12 @@
 package co.ashwin.tend.ui
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -20,6 +27,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
@@ -47,6 +55,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
@@ -120,6 +129,21 @@ fun Txt(
     lines: Int = Int.MAX_VALUE,
 ) = BasicText(text, modifier, style = style, maxLines = lines, overflow = if (lines == Int.MAX_VALUE) TextOverflow.Clip else TextOverflow.Ellipsis)
 
+@Composable
+fun Line(text: String, style: androidx.compose.ui.text.TextStyle, modifier: Modifier = Modifier) = BasicText(
+    text,
+    modifier,
+    style = style,
+    maxLines = 1,
+    softWrap = false,
+    overflow = TextOverflow.Ellipsis,
+    autoSize = TextAutoSize.StepBased(
+        minFontSize = (style.fontSize.value * 0.75f).coerceAtLeast(11f).coerceAtMost(style.fontSize.value - 0.5f).sp,
+        maxFontSize = style.fontSize,
+        stepSize = 0.5.sp,
+    ),
+)
+
 /** A medicine in a list: its pill, name, dose line and, once logged, a check or a dash. */
 @Composable
 fun MedRow(
@@ -132,6 +156,7 @@ fun MedRow(
     withFood: Boolean = true,
     index: Int = 0,
     trailing: (@Composable RowScope.() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
     // Last, so MedRow(...) { } reads as a tap handler, never as content.
     onClick: (() -> Unit)? = null,
 ) {
@@ -140,8 +165,8 @@ fun MedRow(
     val row = Modifier
         .fillMaxWidth()
         .heightIn(min = 56.dp)
-        .then(if (onClick != null) Modifier.tap(onClick = onClick, sink = 0.98f) else Modifier)
-        .background(if (milk) p.milk else p.card, RoundedCornerShape(16.dp))
+        .then(if (onClick != null) Modifier.tap(onClick = onClick, onLongClick = onLongClick, sink = 0.98f) else Modifier)
+        .background(if (milk) p.milk else if (p.dark && !p.raised) Color(0x1FFFFFFF) else p.card, RoundedCornerShape(20.dp))
         .semantics(mergeDescendants = true) {
             if (state != null) stateDescription = when (state) {
                 DoseState.Taken -> "taken"
@@ -154,8 +179,8 @@ fun MedRow(
     Row(modifier.then(row), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         PillChip(med.look, med.form, tile = if (milk) p.card else p.milk)
         Column(Modifier.weight(1f)) {
-            Txt(med.name, body(16, 700, 1.2f, if (done) p.soft else p.ink))
-            Txt(doseLine(med, withFood, amount) + (extra?.let { " · $it" } ?: ""), body(14, 400, 1.35f, p.soft))
+            Line(med.name, body(16, 700, 1.2f, if (done) p.soft else p.ink))
+            Line(doseLine(med, withFood, amount) + (extra?.let { " · $it" } ?: ""), body(14, 400, 1.35f, p.soft))
         }
         trailing?.invoke(this)
         if (state != null) DoseMark(state, index)
@@ -187,76 +212,105 @@ fun DoseMark(state: DoseState, index: Int) {
     }
 }
 
+data class SwipeAct(val label: String, val icon: Ic, val color: Color, val run: () -> Unit)
+
+private object Swiped {
+    var row by mutableStateOf<Any?>(null)
+}
+
 /**
- * Swipe a row left to skip it. A tick marks 30% and 60%; past 60%, or a quick flick past 30%,
- * commits. The left 20dp of the screen belongs to the system back gesture. TalkBack gets the same
- * Skip as a custom action, and the dose sheet and the more menu have it as buttons.
+ * Swipe a row left for its actions. A short swipe rests with the buttons showing, a long one runs
+ * the button nearest the edge. The left 20dp of the screen belongs to the system back gesture, and
+ * TalkBack gets every action as a custom action.
  */
 @Composable
-fun SwipeRow(label: String, enabled: Boolean, onCommit: () -> Unit, content: @Composable () -> Unit) {
+fun SwipeRow(actions: List<SwipeAct>, modifier: Modifier = Modifier, clip: Boolean = false, content: @Composable () -> Unit) {
     val p = LocalPalette.current
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
     val x = remember { Animatable(0f) }
+    val me = remember { Any() }
     var width by remember { mutableIntStateOf(1) }
     var windowX by remember { mutableFloatStateOf(0f) }
-    var stage by remember { mutableIntStateOf(0) }
+    var past by remember { mutableStateOf(false) }
     var blocked by remember { mutableStateOf(false) }
     val edge = with(density) { 20.dp.toPx() }
+    val rest = with(density) { (54 * actions.size + 6).dp.toPx() }
+    LaunchedEffect(Swiped.row) { if (Swiped.row !== me && x.value != 0f) x.animateTo(0f, spring(0.9f, 500f)) }
+    fun shut() { scope.launch { x.animateTo(0f, spring(0.9f, 500f)) } }
     val drag = rememberDraggableState { d ->
         if (blocked) return@rememberDraggableState
-        val w = width.toFloat()
         val raw = x.value + d
-        val next = when {
-            raw > 0 -> raw * 0.25f
-            raw < -w * 0.8f -> -w * 0.8f + (raw + w * 0.8f) * 0.25f
-            else -> raw
-        }
-        val s = if (-next > w * 0.6f) 2 else if (-next > w * 0.3f) 1 else 0
-        if (s != stage) {
-            stage = s
+        val far = -raw > width * 0.6f
+        if (far != past) {
+            past = far
             Feels.haptic(Haptic.Tick)
-            Feels.sound(Sound.Tick)
         }
-        scope.launch { x.snapTo(next) }
+        scope.launch { x.snapTo(if (raw > 0) raw * 0.25f else raw) }
     }
     Box(
-        Modifier
+        modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .then(if (clip) Modifier.clipToBounds() else Modifier)
             .onSizeChanged { width = it.width }
             .onGloballyPositioned { windowX = it.positionInWindow().x }
-            .semantics {
-                if (enabled) customActions = listOf(CustomAccessibilityAction(label) { onCommit(); true })
-            },
+            .semantics { if (actions.isNotEmpty()) customActions = actions.map { a -> CustomAccessibilityAction(a.label) { a.run(); true } } },
     ) {
-        val reveal = (-x.value / (width * 0.3f)).coerceIn(0f, 1f)
-        Box(
-            Modifier.matchParentSize().background(p.ink).padding(horizontal = 20.dp).semantics { hideFromAccessibility() },
-            contentAlignment = Alignment.CenterEnd,
-        ) { BasicText(label, Modifier.graphicsLayer { alpha = reveal }, style = display(15, 700, 1.2f, p.milk)) }
+        val open by remember { derivedStateOf { x.value < -1f } }
+        if (open) Row(
+            Modifier.matchParentSize().semantics { hideFromAccessibility() },
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            actions.forEachIndexed { i, a ->
+                val last = i == actions.lastIndex
+                Box(
+                    Modifier
+                        .graphicsLayer {
+                            val shown = ((-x.value - (actions.lastIndex - i) * 54.dp.toPx()) / 54.dp.toPx()).coerceIn(0f, 1f)
+                            alpha = if (past && !last) 0f else shown
+                            scaleX = 0.5f + 0.5f * shown
+                            scaleY = 0.5f + 0.5f * shown
+                        }
+                        .width(with(density) { if (last && past) maxOf(46.dp, (-x.value).toDp() - 8.dp) else 46.dp })
+                        .height(46.dp)
+                        .tap(label = a.label) { shut(); a.run() }
+                        .background(a.color, CircleShape)
+                        .sheen(CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(a.icon, if (p.dark) Color(0xFF0B1A2E) else Color.White, size = 22.dp) }
+            }
+        }
         Box(
             Modifier
                 .graphicsLayer { translationX = x.value }
                 .draggable(
                     drag,
                     Orientation.Horizontal,
-                    enabled = enabled,
+                    enabled = actions.isNotEmpty(),
                     onDragStarted = { start ->
-                        stage = 0
+                        past = false
                         blocked = windowX + start.x < edge
+                        if (!blocked) Swiped.row = me
                     },
                     onDragStopped = { v ->
-                        val w = width.toFloat()
-                        val projected = x.value + v * 0.2f
-                        if (!blocked && v <= 50 && -x.value > w * 0.3f && -projected > w * 0.6f) {
-                            x.animateTo(-w, spring(1f, 700f), v)
-                            onCommit()
-                            x.snapTo(0f)
-                        } else x.animateTo(0f, spring(0.8f, 500f), v)
+                        val to = x.value + v * 0.12f
+                        when {
+                            !blocked && past && v <= 50 -> {
+                                x.animateTo(-width.toFloat(), tween(160, easing = EaseOut))
+                                actions.last().run()
+                                past = false
+                                x.snapTo(0f)
+                            }
+                            !blocked && -to > rest * 0.5f -> x.animateTo(-rest, spring(0.8f, 500f), v)
+                            else -> x.animateTo(0f, spring(0.85f, 500f), v)
+                        }
                     },
                 ),
-        ) { content() }
+        ) {
+            content()
+            if (open) Box(Modifier.matchParentSize().pointerInput(Unit) { detectTapGestures { shut() } })
+        }
     }
 }
 
@@ -269,7 +323,7 @@ fun TimeSheet(open: Boolean, onClose: () -> Unit, title: String, defaultTime: St
         open = open,
         onClose = onClose,
         label = title,
-        header = { BasicText(title, Modifier.padding(top = 4.dp, bottom = 4.dp), style = display(22, 800, 1.15f, p.ink)) },
+        header = { Line(title, display(22, 800, 1.15f, p.ink), Modifier.padding(top = 4.dp, bottom = 4.dp)) },
         footer = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Btn("Cancel", Modifier.weight(1f), Kind.Soft) { onClose() }
@@ -298,7 +352,7 @@ fun TimeSheet(open: Boolean, onClose: () -> Unit, title: String, defaultTime: St
 
 @Composable
 fun RefillButton(med: Medicine) {
-    Btn("Refilled", kind = Kind.Soft, small = true) {
+    Btn("Refill", kind = Kind.Soft, small = true) {
         val o = refill(Repo.now.data, med)
         val undo = Repo.apply(o)
         Feels.haptic(Haptic.Tap)

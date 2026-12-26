@@ -1,6 +1,5 @@
 package co.ashwin.tend.ui.screens
 
-import android.app.DatePickerDialog
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -84,7 +83,6 @@ import co.ashwin.tend.core.fromParsed
 import co.ashwin.tend.core.hasFoodTiming
 import co.ashwin.tend.core.medicineDose
 import co.ashwin.tend.core.parse
-import co.ashwin.tend.core.parseDay
 import co.ashwin.tend.core.problem
 import co.ashwin.tend.core.putMed
 import co.ashwin.tend.core.scheduleText
@@ -99,6 +97,7 @@ import co.ashwin.tend.feel.Feels
 import co.ashwin.tend.feel.Haptic
 import co.ashwin.tend.feel.Sound
 import co.ashwin.tend.ui.Btn
+import co.ashwin.tend.ui.CalendarSheet
 import co.ashwin.tend.ui.COLOR_NAME
 import co.ashwin.tend.ui.Chips
 import co.ashwin.tend.ui.Field
@@ -106,6 +105,7 @@ import co.ashwin.tend.ui.Ic
 import co.ashwin.tend.ui.Icon
 import co.ashwin.tend.ui.Kind
 import co.ashwin.tend.ui.Label
+import co.ashwin.tend.ui.Line
 import co.ashwin.tend.ui.LocalPalette
 import co.ashwin.tend.ui.LocalReducedMotion
 import co.ashwin.tend.ui.Opt
@@ -212,8 +212,8 @@ fun MedicineEdit(id: String?, onDone: () -> Unit) {
                         Pill(Look(d.shape, d.colors), d.form, 30.dp)
                     }
                     Column(Modifier.weight(1f)) {
-                        Txt(if (prev != null) "Edit ${prev.name}" else "Add a medicine", body(13, 400, 1.3f, p.soft))
-                        Txt(listOf("What do you take?", "When do you use it?", "Does this look right?")[step], display(24, 800, 1.15f, p.ink), Modifier.semantics { heading() })
+                        Line(if (prev != null) "Edit ${prev.name}" else "Add a medicine", body(13, 400, 1.3f, p.soft))
+                        Line(listOf("What do you take?", "When do you use it?", "Does this look right?")[step], display(24, 800, 1.15f, p.ink), Modifier.semantics { heading() })
                     }
                     Box(
                         Modifier.size(44.dp).tap(label = "Close medicine editor") { open = false }
@@ -227,8 +227,8 @@ fun MedicineEdit(id: String?, onDone: () -> Unit) {
                         val on = i <= step
                         Column(Modifier.weight(1f).semantics(mergeDescendants = true) { if (i == step) stateDescription = "Current step" }) {
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                if (i < step) Icon(Ic.Check, p.pipInk, size = 14.dp) else Txt("${i + 1}.", body(13, 600, 1.2f, if (on) p.pipInk else p.soft))
-                                Txt(name, body(13, 600, 1.2f, if (on) p.pipInk else p.soft), lines = 1)
+                                if (i < step) Icon(Ic.Check, p.pipInk, size = 14.dp) else Line("${i + 1}.", body(13, 600, 1.2f, if (on) p.pipInk else p.soft))
+                                Line(name, body(13, 600, 1.2f, if (on) p.pipInk else p.soft))
                             }
                             Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(3.dp).background(if (on) p.pip else p.line))
                         }
@@ -238,7 +238,7 @@ fun MedicineEdit(id: String?, onDone: () -> Unit) {
         },
         footer = {
             if (tried && issue != null) {
-                Txt(issue, body(14, 600, 1.3f, p.danger).copy(textAlign = TextAlign.Center), Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Assertive })
+                Line(issue, body(14, 600, 1.3f, p.danger).copy(textAlign = TextAlign.Center), Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Assertive })
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Btn(if (step > 0) "Back" else "Cancel", Modifier.weight(1f), Kind.Soft) {
@@ -290,7 +290,7 @@ private fun Amount(d: Draft, set: (Draft) -> Unit, label: String? = null) {
         label ?: if (d.insulin) "Units per dose" else f.amountLabel,
         placeholder = "Enter prescribed amount",
         keyboard = if (whole) KeyboardType.Number else KeyboardType.Decimal,
-        trailing = { Txt(d.doseUnit.unit?.label ?: f.noun, body(15, 400, 1.3f, LocalPalette.current.soft), Modifier.padding(start = 8.dp)) },
+        trailing = { Line(d.doseUnit.unit?.label ?: f.noun, body(15, 400, 1.3f, LocalPalette.current.soft), Modifier.padding(start = 8.dp)) },
     )
 }
 
@@ -304,14 +304,14 @@ private fun MedicineFields(d: Draft, set: (Draft) -> Unit, names: List<String>, 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Field(d.name, { set(d.copy(name = it)) }, "Medicine name", placeholder = "Name on the label", caps = KeyboardCapitalization.Words, autocorrect = false)
         if (suggestions.isNotEmpty()) {
-            Txt("Previously added", body(13, 400, 1.3f, p.soft))
+            Line("Previously added", body(13, 400, 1.3f, p.soft))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 suggestions.forEach { n ->
                     Box(
                         Modifier.heightIn(min = 44.dp).tap(label = "Use medicine name $n") { set(d.copy(name = n)) }
                             .background(p.pipWash, RoundedCornerShape(12.dp)).padding(horizontal = 12.dp),
                         contentAlignment = Alignment.Center,
-                    ) { Txt(n, body(14, 600, 1.3f, p.pipInk)) }
+                    ) { Line(n, body(14, 600, 1.3f, p.pipInk)) }
                 }
             }
         }
@@ -335,7 +335,7 @@ private fun MedicineFields(d: Draft, set: (Draft) -> Unit, names: List<String>, 
                     Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
                         Pill(Look(if (t.form == Form.Capsule) Shape.Cap else Shape.Round, if (t.form == Form.Capsule) listOf(tint, "#f6d57a") else listOf(tint)), t.form, 26.dp)
                     }
-                    Txt(t.label, body(13, 600, 1.2f, if (on) p.pipInk else p.ink).copy(textAlign = TextAlign.Center))
+                    Line(t.label, body(13, 600, 1.2f, if (on) p.pipInk else p.ink).copy(textAlign = TextAlign.Center))
                 }
             }
         }
@@ -346,7 +346,7 @@ private fun MedicineFields(d: Draft, set: (Draft) -> Unit, names: List<String>, 
             body(14, 400, 1.4f, p.pipInk),
             Modifier.fillMaxWidth().background(p.pipWash, RoundedCornerShape(16.dp)).padding(horizontal = 14.dp, vertical = 12.dp),
         )
-        d.form == Form.Cream -> Field(d.instructions, { set(d.copy(instructions = it)) }, f.amountLabel, placeholder = "Thin layer, or prescribed fingertip units")
+        d.form == Form.Cream -> Field(d.instructions, { set(d.copy(instructions = it)) }, f.amountLabel, placeholder = "Thin layer, or fingertip units")
         else -> Amount(d, set)
     }
     if (d.form == Form.Injection && !d.insulin) {
@@ -361,7 +361,7 @@ private fun MedicineFields(d: Draft, set: (Draft) -> Unit, names: List<String>, 
     }
     f.siteLabel?.let { Field(d.site, { v -> set(d.copy(site = v)) }, it, placeholder = f.siteExample ?: "") }
     var strengthOpen by remember { mutableStateOf(d.strength.isNotEmpty() || d.strengthLabel.isNotEmpty() || d.notes.isNotEmpty()) }
-    Optional(if (d.insulin) "Concentration & notes" else "Strength & notes", "Optional · copy the details on your label", strengthOpen, { strengthOpen = it }) {
+    Optional(if (d.insulin) "Concentration & notes" else "Strength & notes", "Optional, from the label", strengthOpen, { strengthOpen = it }) {
         Field(
             d.strengthLabel.ifEmpty { d.strength.toDoubleOrNull()?.let { fmtStrength(co.ashwin.tend.core.Strength(it, d.unit)) } ?: "" },
             { set(d.copy(strengthLabel = it, strength = "")) },
@@ -374,7 +374,7 @@ private fun MedicineFields(d: Draft, set: (Draft) -> Unit, names: List<String>, 
     }
     if (shorthand) {
         var shOpen by remember { mutableStateOf(true) }
-        Optional("Use prescription shorthand", "Type it, or scan the label with the camera", shOpen, { shOpen = it }) { Shorthand(parsed) }
+        Optional("Prescription shorthand", "Type it or scan the label", shOpen, { shOpen = it }) { Shorthand(parsed) }
     }
 }
 
@@ -414,8 +414,8 @@ private fun Shorthand(onApply: (Parsed) -> Unit) {
     Field(
         text,
         { text = it },
-        "Prescription shorthand",
-        placeholder = "Metformin 500mg 1-0-1 PC",
+        "As written on it",
+        placeholder = "Metformin 500mg 1-0-1",
         tone = p.card,
         caps = KeyboardCapitalization.None,
         keyboard = KeyboardType.Ascii,
@@ -439,7 +439,7 @@ private fun Shorthand(onApply: (Parsed) -> Unit) {
         when {
             scanning -> "Reading the label…"
             text.isNotEmpty() -> echo(parsedNow).joinToString(" · ")
-            else -> "Also supports Inj Apidra 14-8-6 units AC."
+            else -> "Inj Apidra 14-8-6 units AC works too."
         },
         body(13, 400, 1.35f, p.soft),
         Modifier.semantics { liveRegion = LiveRegionMode.Polite },
@@ -459,14 +459,14 @@ fun TimeField(label: String, value: String, onChange: (String) -> Unit, modifier
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Txt(fmtTime(value), display(16, 700, 1.2f, p.ink), lines = 1)
+        Line(fmtTime(value), display(16, 700, 1.2f, p.ink))
         Icon(Ic.Clock, p.soft, size = 18.dp)
     }
     Sheet(
         open = open,
         onClose = { open = false },
         label = label,
-        header = { Txt(label, display(22, 800, 1.15f, p.ink), Modifier.padding(top = 4.dp, bottom = 4.dp)) },
+        header = { Line(label, display(22, 800, 1.15f, p.ink), Modifier.padding(top = 4.dp, bottom = 4.dp)) },
         footer = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Btn("Cancel", Modifier.weight(1f), Kind.Soft) { open = false }
@@ -477,24 +477,21 @@ fun TimeField(label: String, value: String, onChange: (String) -> Unit, modifier
 }
 
 @Composable
-fun DateField(label: String, value: String, onChange: (String) -> Unit) {
+fun DateField(label: String, value: String, min: String? = null, max: String? = null, pattern: String = "EEE, d MMM yyyy", onChange: (String) -> Unit) {
     val p = LocalPalette.current
-    val context = LocalContext.current
+    var open by remember { mutableStateOf(false) }
     Row(
         Modifier.fillMaxWidth().heightIn(min = 52.dp)
-            .tap(label = label) {
-                val d = parseDay(value)
-                DatePickerDialog(context, { _, y, m, day ->
-                    onChange("$y-${(m + 1).toString().padStart(2, '0')}-${day.toString().padStart(2, '0')}")
-                }, d.year, d.monthValue - 1, d.dayOfMonth).show()
-            }
+            .tap(label = label) { open = true }
             .semantics(mergeDescendants = true) { contentDescription = "$label, ${fmtDay(value, "d MMMM yyyy")}" }
-            .background(p.milk, RoundedCornerShape(16.dp)).padding(horizontal = 16.dp),
+            .background(p.milk, RoundedCornerShape(16.dp)).padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Txt(fmtDay(value, "EEE, d MMM yyyy"), body(17, 500, 1.3f, p.ink), Modifier.weight(1f))
+        Line(fmtDay(value, pattern), body(17, 500, 1.3f, p.ink), Modifier.weight(1f))
         Icon(Ic.Calendar, p.soft, size = 20.dp)
     }
+    CalendarSheet(open, { open = false }, label, value, min, max, onChange)
 }
 
 @Composable
@@ -519,7 +516,7 @@ private fun ScheduleFields(d: Draft, set: (Draft) -> Unit, routines: List<Routin
         )
     } + d.times.mapIndexed { i, x -> SlotRowData("time-${x.id}", "Clock time ${i + 1}", null, fmtTime(x.t)) }
 
-    if (d.insulin) Group("How do you schedule this insulin?") {
+    if (d.insulin) Group("How is it scheduled?") {
         Segmented(
             "Insulin schedule", if (mealPlan) "meals" else "times",
             listOf(Opt("meals", "Meal times"), Opt("times", "Set times")),
@@ -576,13 +573,13 @@ private fun ScheduleFields(d: Draft, set: (Draft) -> Unit, routines: List<Routin
         Schedule.Kind.Prn -> {
             Txt("No scheduled reminders. Log a dose whenever you use it.", body(14, 400, 1.4f, p.soft))
             var limitsOpen by remember { mutableStateOf(d.limitGap || d.limitMax) }
-            Optional("Dose limits", "Optional · only if specified on your prescription", limitsOpen, { limitsOpen = it }) {
-                SwitchRow(d.limitGap, { set(d.copy(limitGap = it)) }, "Minimum time between doses")
+            Optional("Dose limits", "Optional, if prescribed", limitsOpen, { limitsOpen = it }) {
+                SwitchRow(d.limitGap, { set(d.copy(limitGap = it)) }, "Minimum gap")
                 if (d.limitGap) {
                     var t by remember { mutableStateOf(shown(d.gap)) }
                     Field(t, { t = numberText(it); set(d.copy(gap = t.toDoubleOrNull() ?: 0.0)) }, "Minimum gap in hours", placeholder = "As prescribed", keyboard = KeyboardType.Decimal, tone = p.card)
                 }
-                SwitchRow(d.limitMax, { set(d.copy(limitMax = it)) }, "Maximum doses per day")
+                SwitchRow(d.limitMax, { set(d.copy(limitMax = it)) }, "Daily limit")
                 if (d.limitMax) {
                     var t by remember { mutableStateOf(if (d.max == 0) "" else "${d.max}") }
                     Field(t, { t = numberText(it, false); set(d.copy(max = t.toIntOrNull() ?: 0)) }, "Daily dose limit", placeholder = "As prescribed", keyboard = KeyboardType.Number, tone = p.card)
@@ -619,7 +616,7 @@ private fun ScheduleFields(d: Draft, set: (Draft) -> Unit, routines: List<Routin
     }
     if (hasFoodTiming(d.form)) {
         var foodOpen by remember { mutableStateOf(d.food != null) }
-        Optional("Food timing", d.food?.let { co.ashwin.tend.core.FOOD_TEXT.getValue(it) } ?: "Optional · if specified on the label", foodOpen, { foodOpen = it }) {
+        Optional("Food timing", d.food?.let { co.ashwin.tend.core.FOOD_TEXT.getValue(it) } ?: "Optional, if on the label", foodOpen, { foodOpen = it }) {
             Segmented(
                 "Food", d.food,
                 listOf(Opt(null, "Any time"), Opt(Food.Before, "Before"), Opt(Food.With, "With"), Opt(Food.After, "After"), Opt(Food.Empty, "Empty stomach")),
@@ -636,7 +633,7 @@ private fun ScheduleFields(d: Draft, set: (Draft) -> Unit, routines: List<Routin
     if (!mealPlan && (slots.size > 1 || d.variable) && d.form != Form.Cream) {
         SwitchRow(d.variable, { v ->
             set(d.copy(variable = v, amounts = slots.associate { it.key to (d.amounts[it.key] ?: shown(d.amount)) }))
-        }, "Different amounts at each reminder")
+        }, "Different amount each time")
     }
     if (d.routines.isNotEmpty() || d.variable) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (d.routines.isNotEmpty()) Txt(
@@ -648,7 +645,7 @@ private fun ScheduleFields(d: Draft, set: (Draft) -> Unit, routines: List<Routin
             Column(Modifier.fillMaxWidth().background(p.milk, RoundedCornerShape(18.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Txt(slot.label, body(16, 700, 1.3f, p.ink))
+                        Line(slot.label, body(16, 700, 1.3f, p.ink))
                         slot.routine?.let { r -> TimeField("${slot.label} time", r.weekday, { setTime(r.id, it) }, tone = p.card) }
                     }
                     if (d.variable) {
@@ -661,11 +658,11 @@ private fun ScheduleFields(d: Draft, set: (Draft) -> Unit, routines: List<Routin
                             keyboard = KeyboardType.Decimal,
                             tone = p.card,
                         )
-                        Txt(unit, body(13, 400, 1.3f, p.soft), Modifier.widthIn(min = 36.dp))
+                        Line(unit, body(13, 400, 1.3f, p.soft), Modifier.widthIn(min = 36.dp))
                     }
                 }
                 val amount = if (d.variable) d.amounts[slot.key]?.toDoubleOrNull() else d.amount
-                Txt(
+                Line(
                     "${d.name.ifBlank { "Reminder" }}${if (amount != null && amount > 0) " · ${medicineDose(toMed(d), amount)}" else ""} at ${slot.time}",
                     body(13, 400, 1.35f, p.soft),
                 )
@@ -673,8 +670,8 @@ private fun ScheduleFields(d: Draft, set: (Draft) -> Unit, routines: List<Routin
         }
     }
     var courseOpen by remember { mutableStateOf(d.course) }
-    Optional("Course length", if (d.course) "${d.courseDays} days" else "Optional · for a treatment with an end date", courseOpen, { courseOpen = it }) {
-        SwitchRow(d.course, { set(d.copy(course = it)) }, "End after a set number of days")
+    Optional("Course length", if (d.course) "${d.courseDays} days" else "Optional, if it has an end", courseOpen, { courseOpen = it }) {
+        SwitchRow(d.course, { set(d.copy(course = it)) }, "End after some days")
         if (d.course) {
             Group("Number of days") { Stepper("Course length in days", d.courseDays, { set(d.copy(courseDays = it)) }, 1, 365) }
             Group("Starting") { DateField("Course starting date", d.start) { set(d.copy(start = it)) } }
@@ -695,15 +692,15 @@ private fun ReviewFields(d: Draft, set: (Draft) -> Unit, routines: List<Routine>
     Row(Modifier.fillMaxWidth().background(p.milk, RoundedCornerShape(22.dp)).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Pill(med.look, d.form, 40.dp)
         Column(Modifier.weight(1f)) {
-            Txt(med.name, display(21, 700, 1.2f, p.ink))
-            Txt(doseLine(med), body(14, 400, 1.35f, p.soft))
+            Line(med.name, display(21, 700, 1.2f, p.ink))
+            Line(doseLine(med), body(14, 400, 1.35f, p.soft))
         }
         EditBtn("Edit medicine details") { edit(0) }
     }
     Column(Modifier.fillMaxWidth().background(p.pipWash, RoundedCornerShape(22.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Column(Modifier.weight(1f)) {
-                Txt(if (d.form == Form.Patch) "Patch changes" else "Schedule", body(16, 700, 1.3f, p.ink))
+                Line(if (d.form == Form.Patch) "Patch changes" else "Schedule", body(16, 700, 1.3f, p.ink))
                 Txt(scheduleText(med.schedule), body(14, 400, 1.4f, p.ink))
             }
             EditBtn("Edit medicine schedule") { edit(1) }
@@ -712,13 +709,13 @@ private fun ReviewFields(d: Draft, set: (Draft) -> Unit, routines: List<Routine>
             Box(Modifier.fillMaxWidth().height(1.dp).background(p.line))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Txt(anchorText(a), body(14, 400, 1.35f, p.ink))
-                    Txt(reminderTimes(a, routines), body(13, 400, 1.35f, p.ink))
+                    Line(anchorText(a), body(14, 400, 1.35f, p.ink))
+                    Line(reminderTimes(a, routines), body(13, 400, 1.35f, p.ink))
                 }
-                Txt(medicineDose(med, a.amount ?: med.amount), body(14, 700, 1.35f, p.ink).copy(textAlign = TextAlign.End))
+                Line(medicineDose(med, a.amount ?: med.amount), body(14, 700, 1.35f, p.ink).copy(textAlign = TextAlign.End))
             }
         }
-        if (d.course) Txt("For ${d.courseDays} days, starting ${fmtDay(d.start, "d MMM")}", body(13, 400, 1.35f, p.ink))
+        if (d.course) Line("For ${d.courseDays} days, starting ${fmtDay(d.start, "d MMM")}", body(13, 400, 1.35f, p.ink))
         changed.forEach { r ->
             val count = others.count { m -> m.schedule.anchors?.any { it is Anchor.AtRoutine && it.routine == r.id } == true }
             Txt(
@@ -731,20 +728,20 @@ private fun ReviewFields(d: Draft, set: (Draft) -> Unit, routines: List<Routine>
     if (stockUnit != null || d.stock) {
         val unit = stockUnit ?: "doses"
         var refillOpen by remember { mutableStateOf(d.stock) }
-        Optional("Refill reminders", "Optional · count your remaining supply", refillOpen, { refillOpen = it }) {
+        Optional("Refill reminders", "Optional, counts what's left", refillOpen, { refillOpen = it }) {
             SwitchRow(d.stock, { set(d.copy(stock = it)) }, "Track remaining supply", "Count in $unit")
             if (d.stock) {
                 var count by remember { mutableStateOf(shown(d.count)) }
                 var pack by remember { mutableStateOf(shown(d.pack)) }
                 Field(count, { count = numberText(it); set(d.copy(count = count.toDoubleOrNull() ?: 0.0)) }, "Remaining $unit", keyboard = KeyboardType.Decimal, tone = p.card)
-                Group("Remind when this many days remain") { Stepper("Refill reminder, days left", d.refill, { set(d.copy(refill = it)) }, 1, 60) { "$it days" } }
+                Group("Remind with this many left") { Stepper("Refill reminder, days left", d.refill, { set(d.copy(refill = it)) }, 1, 60) { "$it days" } }
                 Field(pack, { pack = numberText(it); set(d.copy(pack = pack.toDoubleOrNull() ?: 0.0)) }, "Refill amount ($unit)", keyboard = KeyboardType.Decimal, tone = p.card, imeAction = ImeAction.Done)
             }
         }
     }
     if (d.form == Form.Tablet || d.form == Form.Capsule) {
         var lookOpen by remember { mutableStateOf(false) }
-        Optional("Appearance", "Optional · recognise it at a glance", lookOpen, { lookOpen = it }) {
+        Optional("Appearance", "Optional, to spot it faster", lookOpen, { lookOpen = it }) {
             if (d.form == Form.Tablet) Segmented("Shape", if (d.shape == Shape.Cap) Shape.Round else d.shape, listOf(Opt(Shape.Round, "Round"), Opt(Shape.Oval, "Oval")), { set(d.copy(shape = it)) }, tone = p.card)
             ColorPick(d.colors, d.form == Form.Capsule) { set(d.copy(colors = it)) }
         }

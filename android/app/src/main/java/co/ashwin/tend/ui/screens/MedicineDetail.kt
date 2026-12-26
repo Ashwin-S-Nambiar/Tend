@@ -1,5 +1,7 @@
 package co.ashwin.tend.ui.screens
 
+import co.ashwin.tend.ui.GlassMenu
+import co.ashwin.tend.ui.LocalBottom
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -45,15 +47,17 @@ import co.ashwin.tend.core.medicineDose
 import co.ashwin.tend.core.nowKey
 import co.ashwin.tend.core.putMed
 import co.ashwin.tend.core.relDay
+import co.ashwin.tend.core.plural
 import co.ashwin.tend.core.scheduleText
+import co.ashwin.tend.core.shortSchedule
 import co.ashwin.tend.core.stockInfo
 import co.ashwin.tend.data.Repo
-import co.ashwin.tend.ui.ActionSheet
 import co.ashwin.tend.ui.Btn
 import co.ashwin.tend.ui.CardBox
 import co.ashwin.tend.ui.Ic
 import co.ashwin.tend.ui.IconBtn
 import co.ashwin.tend.ui.Kind
+import co.ashwin.tend.ui.Line
 import co.ashwin.tend.ui.LocalLayout
 import co.ashwin.tend.ui.LocalPalette
 import co.ashwin.tend.ui.Mood
@@ -87,7 +91,7 @@ fun MedicineDetail(id: String?, top: Dp, inPanel: Boolean = false) {
         }
         Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)) {
             Pip(Mood.Lost, size = 128.dp)
-            Txt("That medicine isn't here", display(26, 800, 1.15f, p.ink).copy(textAlign = TextAlign.Center), Modifier.semantics { heading() })
+            Line("That medicine isn't here", display(26, 800, 1.15f, p.ink).copy(textAlign = TextAlign.Center), Modifier.semantics { heading() })
             Btn("All medicines") { Nav.pop() }
         }
         return
@@ -118,44 +122,32 @@ private fun Detail(med: Medicine, top: Dp, inPanel: Boolean) {
     val recent = s.logs.filter { it.medId == med.id && it.status != DoseStatus.Snoozed }
         .sortedByDescending { it.at ?: it.due }.take(6)
 
-    fun archive() {
-        val (d, undo) = putMed(Repo.now.data, med.copy(archived = if (med.isArchived) null else true))
-        Repo.update { it.copy(meds = d.meds) }
-        toast(if (med.isArchived) "${med.name} is back" else "${med.name} archived") { Repo.edit(undo) }
-    }
-
-    fun remove() {
-        val (d, undo) = deleteMed(Repo.now.data, med.id)
-        Nav.pop()
-        Repo.update { it.copy(meds = d.meds, logs = d.logs) }
-        toast("${med.name} deleted") { Repo.edit(undo) }
-    }
-
     val body: @Composable () -> Unit = {
         Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             if (!inPanel) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    IconBtn(Ic.Back, "Back to medicines", tone = null) { Nav.pop() }
-                    IconBtn(Ic.More, "More options", tone = null) { menu = true }
+                    IconBtn(Ic.Back, "Back to medicines") { Nav.pop() }
+                    IconBtn(Ic.More, "More options") { menu = true }
                 }
             }
             CardBox(padding = 20.dp) {
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Top) {
                     Box(Modifier.size(80.dp).background(p.milk, RoundedCornerShape(24.dp)), contentAlignment = Alignment.Center) { Pill(med.look, med.form, 50.dp) }
                     Column(Modifier.weight(1f).padding(top = 4.dp)) {
-                        Txt(med.name, display(28, 800, 1.15f, p.ink), Modifier.semantics { heading() })
+                        Line(med.name, display(28, 800, 1.15f, p.ink), Modifier.semantics { heading() })
                         Txt(doseLine(med), body(16, 400, 1.4f, p.soft))
                     }
-                    if (inPanel) IconBtn(Ic.More, "More options", tone = null) { menu = true }
+                    if (inPanel) IconBtn(Ic.More, "More options") { menu = true }
                 }
-                Txt(scheduleText(med.schedule), body(16, 600, 1.4f, p.ink))
                 val at = med.schedule.anchors
-                if (at != null && at.any { it.amount != null }) {
+                val varied = at != null && at.any { it.amount != null }
+                if (varied) Line(shortSchedule(med.schedule), body(16, 600, 1.4f, p.ink)) else Txt(scheduleText(med.schedule), body(16, 600, 1.4f, p.ink))
+                if (at != null && varied) {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         at.forEach { a ->
                             Row(Modifier.fillMaxWidth().background(p.milk, RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 8.dp)) {
-                                Txt(anchorText(a), body(14, 400, 1.35f, p.ink), Modifier.weight(1f))
-                                Txt(medicineDose(med, a.amount ?: med.amount), body(14, 700, 1.35f, p.ink), lines = 1)
+                                Line(anchorText(a), body(14, 400, 1.35f, p.ink), Modifier.weight(1f))
+                                Line(medicineDose(med, a.amount ?: med.amount), body(14, 700, 1.35f, p.ink))
                             }
                         }
                     }
@@ -170,16 +162,16 @@ private fun Detail(med: Medicine, top: Dp, inPanel: Boolean) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (info.low) Pip(Mood.Low, size = 48.dp)
                     Column(Modifier.weight(1f)) {
-                        Txt("${fmtNum(info.count)} left", body(17, 700, 1.3f, p.ink))
-                        Txt((info.days?.let { "About $it days at this pace" } ?: "Only when needed") + if (info.low) ". Time to refill." else "", body(15, 400, 1.4f, p.soft))
+                        Line("${fmtNum(info.count)} left", body(17, 700, 1.3f, p.ink))
+                        Line((info.days?.let { "About ${plural(it, "day")}" } ?: "Only when needed") + if (info.low) " · refill soon" else "", body(15, 400, 1.4f, p.soft))
                     }
                     RefillButton(med)
                 }
             }
             CardBox {
                 Row(verticalAlignment = Alignment.Bottom) {
-                    Txt("Last two weeks", body(17, 700, 1.3f, p.ink), Modifier.weight(1f).semantics { heading() })
-                    if (total > 0) Txt("${(taken * 100f / total).roundToInt()}% taken", body(15, 400, 1.3f, p.soft))
+                    Line("Last two weeks", body(17, 700, 1.3f, p.ink), Modifier.weight(1f).semantics { heading() })
+                    if (total > 0) Line("${(taken * 100f / total).roundToInt()}% taken", body(15, 400, 1.3f, p.soft))
                 }
                 Row(
                     Modifier.fillMaxWidth().semantics(mergeDescendants = true) {
@@ -201,36 +193,37 @@ private fun Detail(med: Medicine, top: Dp, inPanel: Boolean) {
                 if (recent.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     recent.forEach { lg ->
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Txt("${relDay(lg.due.take(10), today).replaceFirstChar { it.uppercase() }}, ${fmtTime(lg.due)}", body(15, 400, 1.4f, p.soft), Modifier.weight(1f))
-                            Txt(
-                                if (lg.status == DoseStatus.Taken) "${medicineDose(med, lg.amount ?: med.amount)} · Taken ${lg.at?.let { fmtTime(it) } ?: ""}".trim() else "Skipped",
-                                body(15, 400, 1.4f, p.ink),
-                            )
+                            Line("${relDay(lg.due.take(10), today).replaceFirstChar { it.uppercase() }}, ${fmtTime(lg.due)}", body(15, 400, 1.4f, p.soft), Modifier.weight(1f))
+                            Line(if (lg.status == DoseStatus.Taken) "Taken ${lg.at?.let { fmtTime(it) } ?: ""}".trim() else "Skipped", body(15, 600, 1.4f, if (lg.status == DoseStatus.Taken) p.pipInk else p.soft))
                         }
                     }
+                }
+                Btn("See every entry", Modifier.fillMaxWidth(), Kind.Soft, small = true, trailing = Ic.Next) {
+                    HistoryFilter.only(med.id)
+                    Nav.go(co.ashwin.tend.ui.Tab.History)
                 }
             }
             med.notes?.let { notes ->
                 CardBox {
-                    Txt("Notes", body(17, 700, 1.3f, p.ink))
+                    Line("Notes", body(17, 700, 1.3f, p.ink))
                     Txt(notes, body(16, 400, 1.45f, p.soft))
                 }
             }
         }
     }
     if (inPanel) body() else Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = if (l.narrow) 12.dp else 16.dp).padding(top = top + 8.dp, bottom = 32.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = if (l.narrow) 12.dp else 16.dp).padding(top = top + 8.dp, bottom = LocalBottom.current),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) { Box(Modifier.widthIn(max = 640.dp).fillMaxWidth()) { body() } }
 
-    ActionSheet(
+    GlassMenu(
         open = menu,
         onClose = { menu = false },
         title = med.name,
         actions = listOf(
             SheetAction("Edit", Ic.Edit) { Nav.open(Over.Editor(med.id)) },
-            SheetAction(if (med.isArchived) "Bring back" else "Archive", Ic.Archive) { archive() },
-            SheetAction("Delete", Ic.Trash, danger = true) { remove() },
+            SheetAction(if (med.isArchived) "Bring back" else "Archive", Ic.Archive) { archive(med) },
+            SheetAction("Delete", Ic.Trash, danger = true) { Nav.pop(); remove(med) },
         ),
     )
 }

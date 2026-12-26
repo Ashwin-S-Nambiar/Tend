@@ -1,9 +1,34 @@
 package co.ashwin.tend.ui
 
+import co.ashwin.tend.ui.screens.rememberToday
+import co.ashwin.tend.ui.screens.act
+import co.ashwin.tend.core.fmtTime
+import co.ashwin.tend.core.doseState
+import co.ashwin.tend.core.nowKey
+import co.ashwin.tend.core.pending
+import co.ashwin.tend.core.take
+import co.ashwin.tend.core.GroupState
+import co.ashwin.tend.core.Slot
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.AnimatedVisibility
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -11,6 +36,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,6 +66,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,13 +74,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.focusable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -64,10 +92,12 @@ import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import co.ashwin.tend.data.Repo
 import co.ashwin.tend.data.Theme
 import co.ashwin.tend.feel.Feels
 import co.ashwin.tend.feel.Haptic
+import co.ashwin.tend.feel.Sound
 import co.ashwin.tend.ui.screens.DayView
 import co.ashwin.tend.ui.screens.DoseSheet
 import co.ashwin.tend.ui.screens.HistoryScreen
@@ -78,13 +108,18 @@ import co.ashwin.tend.ui.screens.MedicinesScreen
 import co.ashwin.tend.ui.screens.TodayPanel
 import co.ashwin.tend.ui.screens.TodayScreen
 import co.ashwin.tend.ui.screens.WelcomeScreen
+import co.ashwin.tend.ui.screens.WelcomeStage
 import co.ashwin.tend.ui.screens.YouScreen
+import kotlin.math.hypot
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 /** Set by full-bleed screens (the night scene) that draw their own sky under the status bar. */
 object Chrome {
     var bleed by mutableStateOf(false)
+    var welcomeNight by mutableStateOf(false)
+    var takeVisible by mutableStateOf(true)
+    var foot by mutableStateOf(0.dp)
 }
 
 /** Cross-fades every token, so theme and system changes ease rather than flash. */
@@ -116,9 +151,17 @@ fun TendRoot(reduced: Boolean, splash: Boolean, onSplashDone: () -> Unit, setBar
         val layout = layoutFor(maxWidth.value.toInt(), maxHeight.value.toInt())
         // Onboarding stays until it is finished or dismissed, even after its first medicine is added.
         val welcome = !s.settings.onboarded
+        var leaving by remember { mutableStateOf(false) }
+        val iris = remember { Animatable(0f) }
+        LaunchedEffect(leaving) {
+            if (!leaving) return@LaunchedEffect
+            iris.snapTo(0f)
+            iris.animateTo(1f, tween(if (reduced) 220 else 760, easing = if (reduced) EaseOut else FastOutSlowInEasing))
+            leaving = false
+        }
         // The night sky takes the tab bar, rail and side pane with it, so no light strip sits under it.
         val palette = animatePalette(if (dark || (Chrome.bleed && !welcome)) Dark else Light)
-        setBars(welcome || (!dark && !Chrome.bleed))
+        setBars(if (welcome || leaving) !Chrome.welcomeNight else !dark && !Chrome.bleed)
         TendTheme(palette, reduced) {
             CompositionLocalProvider(
                 LocalLayout provides layout,
@@ -126,21 +169,49 @@ fun TendRoot(reduced: Boolean, splash: Boolean, onSplashDone: () -> Unit, setBar
                 LocalWide provides layout.dialogs,
             ) {
                 val keys = remember { FocusRequester() }
+                val page = rememberLayerBackdrop()
                 LaunchedEffect(Unit) { runCatching { keys.requestFocus() } }
                 Box(Modifier.fillMaxSize().background(palette.milk).focusRequester(keys).focusable().onKeyEvent(::shortcut)) {
-                    Box(Modifier.fillMaxSize().semantics { if (overlays.any) hideFromAccessibility() }) {
-                        if (welcome) WelcomeScreen { Repo.settings { it.copy(onboarded = true) } }
-                        else Shell(layout)
+                    Box(Modifier.fillMaxSize().layerBackdrop(page).background(palette.milk).semantics { if (overlays.any) hideFromAccessibility() }) {
+                        if (!welcome) Box(
+                            Modifier.fillMaxSize().graphicsLayer {
+                                val sc = if (leaving && !reduced) 0.94f + 0.06f * iris.value else 1f
+                                scaleX = sc; scaleY = sc
+                            },
+                        ) { Shell(layout) }
+                        if (welcome || leaving) Box(
+                            Modifier.fillMaxSize()
+                                .graphicsLayer {
+                                    compositingStrategy = CompositingStrategy.Offscreen
+                                    if (reduced && leaving) alpha = 1f - iris.value
+                                }
+                                .drawWithContent {
+                                    drawContent()
+                                    if (leaving && !reduced) {
+                                        val c = WelcomeStage.pip?.center ?: center
+                                        val far = hypot(maxOf(c.x, size.width - c.x), maxOf(c.y, size.height - c.y))
+                                        drawCircle(Color.Black, far * iris.value, c, blendMode = BlendMode.Clear)
+                                    }
+                                },
+                        ) {
+                            WelcomeScreen {
+                                Feels.haptic(Haptic.Success)
+                                Feels.sound(Sound.Taken)
+                                leaving = true
+                                Repo.settings { it.copy(onboarded = true) }
+                            }
+                        }
                     }
-                    Box(Modifier.fillMaxSize().imePadding().semantics { traversalIndex = -1f }) { OverlayHost(overlays) }
+                    Box(Modifier.fillMaxSize().imePadding().semantics { traversalIndex = -1f }) {
+                        CompositionLocalProvider(LocalGlass provides page) { OverlayHost(overlays) }
+                    }
                     // Over a sheet the toast moves to the top, so it never covers the sheet's buttons.
                     Box(
                         if (overlays.any || welcome) Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.statusBars).padding(top = 8.dp)
                         else Modifier.align(Alignment.BottomCenter)
-                            .windowInsetsPadding(WindowInsets.navigationBars)
-                            .padding(bottom = if (layout.phone && !welcome) 76.dp else 16.dp),
-                    ) { ToastHost() }
-                    if (splash) Splash(dark, onSplashDone)
+                            .then(if (layout.phone) Modifier.padding(bottom = Chrome.foot + 8.dp) else Modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 16.dp)),
+                    ) { CompositionLocalProvider(LocalGlass provides page) { ToastHost() } }
+                    if (splash) Splash(dark && !welcome, welcome, onSplashDone)
                 }
             }
         }
@@ -166,31 +237,46 @@ private fun Shell(layout: Layout) {
             throw e
         }
     }
+    val behind = rememberLayerBackdrop()
+    val lift = if (bottomInset > 32.dp) bottomInset + 8.dp else maxOf(bottomInset, 14.dp)
+    val due = dueNow()
+    val nudge = layout.phone && due != null && (Nav.tab != Tab.Today || !Chrome.takeVisible)
+    val foot = lift + BarHeight + if (nudge) 64.dp else 0.dp
+    LaunchedEffect(foot) { Chrome.foot = foot }
     Row(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))) {
         if (!layout.phone) Rail(slim = layout.mode == Mode.Land, top = top)
-        Column(Modifier.weight(1f).fillMaxHeight()) {
-            Box(
-                Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-                    .then(if (!layout.phone) Modifier.padding(bottom = bottomInset) else Modifier)
-                    .graphicsLayer {
-                        translationX = back.value * with(density) { 48.dp.toPx() }
-                        val sc = 1f - 0.04f * back.value
-                        scaleX = sc; scaleY = sc
-                    },
-            ) {
-                Screens(layout, top)
-                // Content scrolls under the status bar; this keeps the clock legible over it.
-                if (!Chrome.bleed) Box(
-                    Modifier.fillMaxWidth().height(top + 6.dp).background(
-                        androidx.compose.ui.graphics.Brush.verticalGradient(
-                            0f to p.milk, top.value / (top.value + 6f) to p.milk, 1f to p.milk.copy(alpha = 0f),
+        Box(Modifier.weight(1f).fillMaxHeight()) {
+            Box(Modifier.fillMaxSize().layerBackdrop(behind).background(p.milk)) {
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .then(if (!layout.phone) Modifier.padding(bottom = bottomInset) else Modifier)
+                        .graphicsLayer {
+                            translationX = back.value * with(density) { 48.dp.toPx() }
+                            val sc = 1f - 0.04f * back.value
+                            scaleX = sc; scaleY = sc
+                        },
+                ) {
+                    CompositionLocalProvider(LocalBottom provides if (layout.phone) foot + 28.dp else 32.dp) { Screens(layout, top) }
+                    if (!Chrome.bleed) Box(
+                        Modifier.fillMaxWidth().height(top + 6.dp).background(
+                            androidx.compose.ui.graphics.Brush.verticalGradient(
+                                0f to p.milk, top.value / (top.value + 6f) to p.milk, 1f to p.milk.copy(alpha = 0f),
+                            ),
                         ),
-                    ),
-                )
+                    )
+                }
             }
-            if (layout.phone) TabBar(bottomInset)
+            if (layout.phone) CompositionLocalProvider(LocalGlass provides behind) {
+                Column(Modifier.align(Alignment.BottomCenter).padding(horizontal = if (layout.narrow) 12.dp else 18.dp).padding(bottom = lift).widthIn(max = 460.dp)) {
+                    AnimatedVisibility(
+                        nudge,
+                        enter = slideInVertically(spring(0.85f, 420f)) { it } + fadeIn(tween(160)),
+                        exit = slideOutVertically(tween(200, easing = EaseOut)) { it } + fadeOut(tween(140)),
+                    ) { NudgeBar(due) }
+                    TabBar()
+                }
+            }
         }
         if (layout.panel) ContextPane(top)
     }
@@ -268,55 +354,108 @@ private fun ContextPane(top: Dp) {
     }
 }
 
+private val BarHeight = 64.dp
+
 @Composable
-private fun TabBar(bottomInset: Dp) {
+private fun dueNow(): Slot? {
+    val f = rememberToday().focus
+    return f?.takeIf { it.state == GroupState.Due || it.state == GroupState.Snoozed }
+}
+
+@Composable
+private fun NudgeBar(slot: Slot?) {
+    var held by remember { mutableStateOf(slot) }
+    if (slot != null) held = slot
+    val f = held ?: return
+    CapsuleBar(
+        f.label,
+        "due ${fmtTime(f.key)}",
+        "Take",
+        Modifier.padding(bottom = 8.dp),
+        lead = { Pip(Mood.Due, size = 36.dp) },
+        onOpen = { Nav.open(Over.Dose(f.key)) },
+        onAction = {
+            val open = f.doses.filter { doseState(Repo.now.logs, it, nowKey()).pending }
+            if (open.isNotEmpty()) act(take(Repo.now.data, open, f.label, nowKey()))
+        },
+    )
+}
+
+@Composable
+private fun TabBar() {
     val p = LocalPalette.current
-    Column(Modifier.fillMaxWidth().background(p.card)) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(p.line))
+    val density = LocalDensity.current
+    val reduced = LocalReducedMotion.current
+    var width by remember { mutableIntStateOf(0) }
+    var finger by remember { mutableStateOf<Float?>(null) }
+    val n = Tab.entries.size
+    val cell = with(density) { (width / n).toDp() }
+    val rest = cell * Tab.entries.indexOf(Nav.tab)
+    val at = finger?.let { with(density) { (it - width / n / 2f).coerceIn(0f, width - width / n.toFloat()).toDp() } } ?: rest
+    val x by animateDpAsState(at, if (reduced) tween(0) else spring(0.8f, if (finger != null) 1600f else 480f), label = "tab")
+    val swell by animateFloatAsState(if (finger != null && !reduced) 1.08f else 1f, spring(0.6f, 500f), label = "swell")
+    Box(Modifier.fillMaxWidth().height(BarHeight).glass(CircleShape).padding(4.dp)) {
+        if (width > 0) Box(
+            Modifier.offset(x = x).size(cell, BarHeight - 8.dp).graphicsLayer { scaleX = swell; scaleY = swell }
+                .background(if (p.dark) Color(0x24FFFFFF) else Color(0x141D2430), CircleShape),
+        )
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(top = 6.dp, bottom = 6.dp + bottomInset),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-        ) {
-            Tab.entries.forEach { t -> TabItem(t, Modifier.weight(1f), vertical = true) }
-        }
+            Modifier.fillMaxSize().onSizeChanged { width = it.width }.pointerInput(Unit) {
+                detectHorizontalDragGestures(
+                    onDragStart = { finger = it.x },
+                    onDragEnd = {
+                        finger?.let { f -> Nav.go(Tab.entries[(f / (size.width / n)).toInt().coerceIn(0, n - 1)]) }
+                        finger = null
+                    },
+                    onDragCancel = { finger = null },
+                ) { change, _ ->
+                    val was = finger?.let { (it / (size.width / n)).toInt() }
+                    finger = change.position.x
+                    if ((change.position.x / (size.width / n)).toInt() != was) Feels.haptic(Haptic.Tick)
+                }
+            },
+        ) { Tab.entries.forEach { t -> TabItem(t, Modifier.weight(1f)) } }
     }
 }
 
 @Composable
-private fun TabItem(t: Tab, modifier: Modifier, vertical: Boolean, slim: Boolean = false) {
+private fun TabItem(t: Tab, modifier: Modifier, slim: Boolean = false, pill: Boolean = false) {
     val p = LocalPalette.current
     val on = Nav.tab == t
-    val fg by animateColorAsState(if (on) p.pipInk else p.soft, tween(150), label = "tabfg")
-    val pill by animateColorAsState(if (on) p.pipWash else Color.Transparent, tween(150), label = "tabbg")
+    val fg by animateColorAsState(if (on) p.pipInk else p.ink, tween(150), label = "tabfg")
+    val bg by animateColorAsState(if (on && pill) p.pipWash else Color.Transparent, tween(150), label = "tabbg")
     Column(
         modifier
-            .heightIn(min = 56.dp)
-            .tap(role = Role.Tab, sink = 0.94f) { if (!on) Feels.haptic(Haptic.Tick); Nav.go(t) }
-            .semantics(mergeDescendants = true) { selected = on },
+            .height(56.dp)
+            .tap(role = Role.Tab, sink = 0.92f) { if (!on) Feels.haptic(Haptic.Tick); Nav.go(t) }
+            .semantics(mergeDescendants = true) { selected = on }
+            .background(bg, CircleShape),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
     ) {
-        Box(Modifier.size(width = 56.dp, height = 32.dp).background(pill, RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
-            Icon(t.icon, fg, size = 24.dp)
-        }
-        if (!slim) Txt(t.label, body(12, if (on) 700 else 600, 1.2f, fg).copy(textAlign = TextAlign.Center), lines = 1)
+        Icon(t.icon, fg, size = 24.dp, stroke = if (on) 2.4f else 2f)
+        if (!slim) Line(t.label, body(11, if (on) 700 else 600, 1.2f, fg).copy(textAlign = TextAlign.Center))
     }
 }
 
 @Composable
 private fun Rail(slim: Boolean, top: Dp) {
     val p = LocalPalette.current
+    val shape = RoundedCornerShape(if (slim) 28.dp else 36.dp)
     Column(
-        Modifier.width(if (slim) 72.dp else 96.dp).fillMaxHeight().background(p.card)
-            .padding(top = top + 12.dp, bottom = 12.dp)
-            .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom)),
+        Modifier.zIndex(1f).fillMaxHeight()
+            .windowInsetsPadding(WindowInsets.navigationBars.only(WindowInsetsSides.Bottom))
+            .padding(start = 12.dp, end = 4.dp, top = top + 8.dp, bottom = 12.dp)
+            .width(if (slim) 68.dp else 96.dp)
+            .softShadow(shape).background(p.card, shape).edge(shape)
+            .padding(vertical = if (slim) 8.dp else 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(if (slim) 4.dp else 12.dp),
+        verticalArrangement = Arrangement.spacedBy(if (slim) 2.dp else 10.dp),
     ) {
         if (!slim) Pip(Mood.Idle, size = 48.dp, poke = true)
-        Spacer(Modifier.height(if (slim) 0.dp else 8.dp))
-        Tab.entries.forEach { t -> TabItem(t, Modifier.width(80.dp), vertical = true, slim = slim) }
+        if (!slim) Spacer(Modifier.height(6.dp))
+        Tab.entries.forEach { t -> TabItem(t, Modifier.width(if (slim) 56.dp else 80.dp), slim = slim, pill = true) }
         Spacer(Modifier.weight(1f))
-        IconBtn(Ic.Plus, "Add medicine", tone = p.pipDeep, tint = p.onPip, size = 52.dp) { Nav.open(Over.Editor(null)) }
+        IconBtn(Ic.Plus, "Add medicine", tone = p.pipDeep, tint = p.onPip, size = if (slim) 48.dp else 56.dp) { Nav.open(Over.Editor(null)) }
     }
 }
