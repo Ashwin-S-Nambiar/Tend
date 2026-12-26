@@ -1,7 +1,7 @@
 {
-  "name": "Tend · Medicine reminders for Android",
+  "name": "Tend · Medicine reminders for iPhone and Android",
   "short_name": "Tend",
-  "description": "A gentle medicine reminder for Android. Everything stays on your phone.",
+  "description": "A gentle medicine reminder for iPhone and Android. Everything stays on your device.",
   "id": "/",
   "start_url": "/",
   "scope": "/",

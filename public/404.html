@@ -3,26 +3,14 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#dff1fc" />
-    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#182544" />
+    <meta name="color-scheme" content="dark" />
     <meta name="robots" content="noindex" />
     <title>Not found · Tend</title>
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="preload" href="/fonts/gabarito-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/fonts/rethink-sans-latin.woff2" as="font" type="font/woff2" crossorigin />
-    <script>
-      (() => {
-        try {
-          const t = JSON.parse(localStorage.getItem('tend:theme') || '"system"');
-          const dark = t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
-          if (dark) {
-            document.documentElement.setAttribute('data-dark', '');
-            document.querySelector('meta[name="theme-color"]').setAttribute('content', '#1a3350');
-          }
-        } catch {}
-      })();
-    </script>
     <style>
       @font-face {
         font-family: "Gabarito";
@@ -56,29 +44,19 @@
       }
 
       :root {
-        --wash: #dff1fc;
-        --dusk: #7cc4f0;
-        --ink: #1d2430;
-        --soft: #5e6673;
-        --pip: #17a58f;
-        --pip-deep: #0e8576;
-        --pip-ink: #0b7568;
-        --on-pip: #ffffff;
-        --eye: #ffffff;
-        --display: "Gabarito", "Gabarito Fallback", ui-rounded, system-ui, sans-serif;
-        --ui: "Rethink Sans", "Rethink Sans Fallback", ui-sans-serif, system-ui, sans-serif;
-        --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-        color-scheme: light;
-      }
-      :root[data-dark] {
-        --wash: #1a3350;
+        --wash: #182544;
+        --hill: #22335c;
+        --star: #ffe38a;
         --ink: #f2eee8;
-        --soft: #a9b2c3;
+        --soft: #c0c8d6;
         --pip: #2cc1aa;
         --pip-deep: #2cc1aa;
         --pip-ink: #5ed6c3;
         --on-pip: #0b1a2e;
         --eye: #0b1a2e;
+        --display: "Gabarito", "Gabarito Fallback", ui-rounded, system-ui, sans-serif;
+        --ui: "Rethink Sans", "Rethink Sans Fallback", ui-sans-serif, system-ui, sans-serif;
+        --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
         color-scheme: dark;
       }
 
@@ -93,7 +71,17 @@
         -webkit-text-size-adjust: 100%;
         overscroll-behavior: none;
       }
+      .hill,
+      .stars {
+        position: fixed;
+        left: 0;
+        width: 100%;
+        pointer-events: none;
+      }
+      .hill { bottom: 0; height: 30%; fill: var(--hill); }
+      .stars { top: 0; height: 70%; fill: var(--star); }
       main {
+        position: relative;
         box-sizing: border-box;
         min-height: 100dvh;
         display: flex;
@@ -136,7 +124,7 @@
         margin: 0;
         font: 900 96px / 0.9 var(--display);
         letter-spacing: -0.04em;
-        color: var(--dusk);
+        color: var(--star);
       }
       h1 {
         margin: 0;
@@ -159,7 +147,8 @@
         min-height: 52px;
         margin-top: 12px;
         padding: 0 24px;
-        border-radius: 18px;
+        border-radius: 999px;
+        box-shadow: inset 0 1px 0.5px rgb(255 255 255 / 0.45);
         background: var(--pip-deep);
         color: var(--on-pip);
         font: 700 17px / 1 var(--display);
@@ -206,6 +195,8 @@
     </style>
   </head>
   <body>
+    <svg class="stars" viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><circle cx="8" cy="22" r=".2" /><circle cx="22" cy="58" r=".15" /><circle cx="34" cy="14" r=".18" /><circle cx="58" cy="18" r=".2" /><circle cx="66" cy="38" r=".15" /><circle cx="79" cy="52" r=".2" /><circle cx="91" cy="30" r=".14" /></svg>
+    <svg class="hill" viewBox="0 0 300 80" preserveAspectRatio="none" aria-hidden="true"><path d="M0 46 Q 80 6 160 40 T 300 30 V80 H0Z" /></svg>
     <main>
       <svg class="pip" viewBox="0 0 200 200" role="img" aria-label="Pip looking around, lost">
         <g class="rig">
