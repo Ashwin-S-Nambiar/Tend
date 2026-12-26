@@ -890,6 +890,22 @@ html:not([data-os]) .seg {
 .ticks .ic {
   margin-top: 4px;
 }
+@media (max-width: 359px) {
+  .copy {
+    padding: 18px 16px;
+  }
+  .ticks {
+    font-size: 15px;
+  }
+  .ticks .ic {
+    margin-top: 2px;
+  }
+  .note {
+    gap: 10px;
+    padding: 12px;
+    font-size: 14px;
+  }
+}
 .art {
   display: flex;
   justify-content: center;
@@ -1464,7 +1480,6 @@ html[data-os="iphone"] [data-os-card="iphone"] {
 }
 @keyframes reveal {
   from {
-    opacity: 0;
     transform: translateY(36px);
   }
 }
