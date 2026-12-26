@@ -30,6 +30,11 @@ jobs:
         with:
           ref: ${{ env.TAG || github.sha }}
 
+      - name: Use the current packaging script
+        run: |
+          git fetch --depth 1 origin "$GITHUB_SHA"
+          git checkout FETCH_HEAD -- ios/ipa.sh
+
       - name: Use the newest Xcode
         run: |
           xcode="$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
@@ -49,6 +54,7 @@ jobs:
           codesign --verify --deep --strict "$app"
           test "$(lipo -archs "$app/Tend")" = arm64
           test -d "$app/PlugIns/TendWidgets.appex"
+          test -z "$(find "$RUNNER_TEMP/check" -name '._*')"
 
       - uses: actions/upload-artifact@v4
         with:
