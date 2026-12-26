@@ -4,15 +4,31 @@ on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: Release to build and attach the IPA to, like v1.1.0. Empty builds the branch and attaches nothing.
+        default: ""
 
 permissions:
   contents: write
 
+env:
+  TAG: ${{ inputs.tag || (startsWith(github.ref, 'refs/tags/v') && github.ref_name) || '' }}
+
 jobs:
   ipa:
-    runs-on: macos-26
+    name: ipa on ${{ matrix.runner }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [xcode-27, macos-26, macos-26-intel]
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.TAG || github.sha }}
 
       - name: Use the newest Xcode
         run: |
@@ -22,22 +38,55 @@ jobs:
 
       - name: Build the IPA
         run: |
-          case "$GITHUB_REF" in refs/tags/v*) export TEND_VERSION_NAME="${GITHUB_REF_NAME#v}" ;; esac
+          if [ -n "$TAG" ]; then export TEND_VERSION_NAME="${TAG#v}"; fi
           export TEND_VERSION_CODE="${GITHUB_RUN_NUMBER}"
           sh ios/ipa.sh "$RUNNER_TEMP/ipa"
 
+      - name: Check the IPA
+        run: |
+          unzip -q "$RUNNER_TEMP"/ipa/*.ipa -d "$RUNNER_TEMP/check"
+          app="$RUNNER_TEMP/check/Payload/Tend.app"
+          codesign --verify --deep --strict "$app"
+          test "$(lipo -archs "$app/Tend")" = arm64
+          test -d "$app/PlugIns/TendWidgets.appex"
+
       - uses: actions/upload-artifact@v4
         with:
-          name: tend-ipa
+          name: ipa-${{ matrix.runner }}
           path: ${{ runner.temp }}/ipa/*.ipa
+          if-no-files-found: error
+
+  release:
+    needs: ipa
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ipa-*
+          path: ipas
+
+      - name: Pick a build
+        run: |
+          for runner in xcode-27 macos-26 macos-26-intel; do
+            for ipa in "ipas/ipa-$runner"/*.ipa; do
+              [ -f "$ipa" ] || continue
+              echo "Using the $runner build"
+              echo "IPA=$ipa" >> "$GITHUB_ENV"
+              exit 0
+            done
+          done
+          echo "No runner produced an IPA" >&2
+          exit 1
 
       - name: Attach to the release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: env.TAG != ''
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
           for _ in $(seq 40); do
-            gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 && break
+            gh release view "$TAG" >/dev/null 2>&1 && break
             sleep 30
           done
-          gh release upload "$GITHUB_REF_NAME" "$RUNNER_TEMP"/ipa/*.ipa --clobber
+          gh release upload "$TAG" "$IPA" --clobber
