@@ -360,11 +360,17 @@ private struct ToastPill: View {
     @Environment(\.dynamicTypeSize) private var type
 
     private var size: CGFloat { type > .large ? 17 : 15 }
+    private static let named = /(.+)( (?:taken|skipped|cleared|added|saved|archived|deleted|is back)\b.*)/
 
     var body: some View {
         HStack(spacing: 10) {
-            mark.accessibilityHidden(true)
-            Text(toast.text).font(.custom("Rethink Sans", fixedSize: size).weight(.semibold)).oneLine()
+            HStack(spacing: 0) {
+                if let m = toast.text.wholeMatch(of: Self.named) {
+                    Text(m.1).lineLimit(1)
+                    Text(m.2).lineLimit(1).fixedSize()
+                } else { Text(toast.text).lineLimit(1) }
+            }
+            .font(.custom("Rethink Sans", fixedSize: size).weight(.semibold)).accessibilityElement(children: .combine)
             if let undo = toast.undo {
                 Button {
                     withAnimation(.smooth) { undo(); Router.shared.toast = nil }
@@ -378,7 +384,7 @@ private struct ToastPill: View {
             }
         }
         .foregroundStyle(p.ink)
-        .padding(.leading, 12).padding(.trailing, toast.undo == nil ? 20 : 8).frame(minHeight: 52)
+        .padding(.leading, 20).padding(.trailing, toast.undo == nil ? 20 : 8).frame(minHeight: 52)
         .glassEffect(.regular.tint(p.card.opacity(0.82)), in: .capsule)
         .shadow(color: .black.opacity(0.1), radius: 14, y: 5)
         .frame(maxWidth: 480).padding(.horizontal, 16)
@@ -390,19 +396,6 @@ private struct ToastPill: View {
             let y = edge == .bottom ? g.predictedEndTranslation.height : -g.predictedEndTranslation.height
             withAnimation(.snappy) { if y > 40 { Router.shared.toast = nil } else { drag = 0 } }
         })
-    }
-
-    @ViewBuilder private var mark: some View {
-        switch toast.mark {
-        case .done: Tick(size: 28)
-        case .skipped: Tick(size: 28, skipped: true)
-        case .snoozed: badge(.icSnooze, p.pipInk, p.pipWash)
-        case .failed: badge(.icClose, p.soft, p.line)
-        }
-    }
-
-    private func badge(_ icon: ImageResource, _ ink: Color, _ disc: Color) -> some View {
-        Glyph(icon, size: 18).foregroundStyle(ink).frame(width: 28, height: 28).background(disc, in: .circle)
     }
 }
 

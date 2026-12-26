@@ -17,7 +17,7 @@ class ActionsTest {
     @Test fun `taking logs the dose and counts the stock, undo puts both back`() {
         val o = take(data, morning.doses, "Morning", "2026-10-19T08:04")!!
         assertEquals(13.0, o.data.meds[0].stock!!.count, 0.0)
-        assertEquals("Metformin taken at 8:04 AM", o.message)
+        assertEquals("Metformin taken", o.message)
         val back = o.undo(o.data)
         assertEquals(data, back)
         assertNull(take(o.data, morning.doses, "Morning"))

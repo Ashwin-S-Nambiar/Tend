@@ -157,7 +157,7 @@ private let metformin = with { $0.id = "m"; $0.name = "Metformin"; $0.schedule =
     @Test func `taking logs and counts, undo puts both back`() throws {
         let o = try #require(take(book, morning.doses, "Morning", at: "2026-10-19T08:04"))
         #expect(o.book.meds[0].stock?.count == 13)
-        #expect(o.message == "Metformin taken at 8:04\u{A0}AM")
+        #expect(o.message == "Metformin taken")
         #expect(o.undo(o.book) == book)
         #expect(take(o.book, morning.doses, "Morning") == nil)
         let s = try #require(skip(o.book, morning.doses, "Morning"))

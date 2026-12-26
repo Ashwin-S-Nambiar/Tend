@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
@@ -38,40 +37,29 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import co.ashwin.tend.core.Feel
-import co.ashwin.tend.core.Outcome
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
-enum class Mark { Done, Skipped, Snoozed, Failed }
-
-data class ToastMsg(val text: String, val mark: Mark, val undo: (() -> Unit)?, val id: Long = System.nanoTime())
+data class ToastMsg(val text: String, val undo: (() -> Unit)?, val id: Long = System.nanoTime())
 
 /** One toast at a time, announced politely, with Undo where the action allows it. */
 object Toasts {
     val current = mutableStateOf<ToastMsg?>(null)
-    fun show(text: String, mark: Mark, undo: (() -> Unit)?) {
-        current.value = ToastMsg(text, mark, undo)
+    fun show(text: String, undo: (() -> Unit)?) {
+        current.value = ToastMsg(text, undo)
     }
     fun dismiss() {
         current.value = null
     }
 }
 
-fun toast(text: String, mark: Mark = Mark.Done, undo: (() -> Unit)? = null) = Toasts.show(text, mark, undo)
+fun toast(text: String, undo: (() -> Unit)? = null) = Toasts.show(text, undo)
 
-fun toast(outcome: Outcome, undo: (() -> Unit)?) = toast(
-    outcome.message,
-    when (outcome.feel) {
-        Feel.Skip -> Mark.Skipped
-        Feel.Snooze -> Mark.Snoozed
-        else -> Mark.Done
-    },
-    undo,
-)
+private val NAMED = Regex("^(.+)( (?:taken|skipped|cleared|added|saved|archived|deleted|is back)\\b.*)$")
 
 @Composable
 fun ToastHost(modifier: Modifier = Modifier) {
@@ -104,7 +92,6 @@ private fun ToastCard(m: ToastMsg) {
         if (Toasts.current.value?.id == m.id) Toasts.dismiss()
     }
     val drag = rememberDraggableState { d -> scope.launch { x.snapTo(x.value + d) } }
-    val fg = p.ink
     Row(
         Modifier
             .padding(horizontal = 16.dp)
@@ -119,17 +106,16 @@ private fun ToastCard(m: ToastMsg) {
             .heightIn(min = 52.dp)
             .glass(CircleShape, p.card.copy(alpha = if (p.dark) 0.9f else 0.88f), blur = 14.dp, shade = 0.18f)
             .semantics { liveRegion = LiveRegionMode.Polite }
-            .padding(start = 12.dp, end = if (m.undo == null) 20.dp else 8.dp),
+            .padding(start = 20.dp, end = if (m.undo == null) 20.dp else 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        when (m.mark) {
-            Mark.Done -> Tick(size = 28.dp)
-            Mark.Skipped -> Tick(size = 28.dp, skipped = true)
-            Mark.Snoozed -> Badge(Ic.Snooze, p.pipInk, p.pipWash)
-            Mark.Failed -> Badge(Ic.Close, p.soft, p.line)
+        val style = body(15, 600, 1.3f, p.ink)
+        val parts = NAMED.find(m.text)?.groupValues
+        Row(Modifier.weight(1f, fill = false).padding(vertical = 14.dp).semantics(mergeDescendants = true) {}) {
+            BasicText(parts?.get(1) ?: m.text, Modifier.weight(1f, fill = false), style, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            parts?.let { BasicText(it[2], style = style, maxLines = 1, softWrap = false) }
         }
-        Line(m.text, body(15, 600, 1.3f, fg), Modifier.weight(1f, fill = false).padding(vertical = 14.dp))
         m.undo?.let { undo ->
             Box(
                 Modifier
@@ -144,9 +130,4 @@ private fun ToastCard(m: ToastMsg) {
             }
         }
     }
-}
-
-@Composable
-private fun Badge(icon: Ic, ink: Color, disc: Color) {
-    Box(Modifier.size(28.dp).background(disc, CircleShape), Alignment.Center) { Icon(icon, ink, size = 18.dp) }
 }

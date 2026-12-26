@@ -349,6 +349,6 @@ fun RefillButton(med: Medicine) {
         val o = refill(Repo.now.data, med)
         val undo = Repo.apply(o)
         Feels.haptic(Haptic.Tap)
-        toast(o, undo)
+        toast(o.message, undo)
     }
 }

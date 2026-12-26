@@ -136,7 +136,7 @@ fun act(outcome: Outcome?) {
     outcome ?: return
     val undo = Repo.apply(outcome)
     Feels.feel(outcome.feel)
-    toast(outcome, undo)
+    toast(outcome.message, undo)
 }
 
 @Composable

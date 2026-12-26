@@ -308,9 +308,9 @@ private struct Restoring: ViewModifier {
                 router.say("Backup restored") { store.update { s in (s.meds, s.logs, s.settings.routines, s.settings.name) = (prev.meds, prev.logs, prev.settings.routines, prev.settings.name) } }
                 done()
             } catch is NotABackup {
-                router.say("That file isn’t a Tend backup", .failed)
+                router.say("That file isn’t a Tend backup")
             } catch {
-                router.say("Couldn’t read that file", .failed)
+                router.say("Couldn’t read that file")
             }
         }
     }

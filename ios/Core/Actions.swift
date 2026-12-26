@@ -67,17 +67,13 @@ private func subject(_ book: Book, _ doses: [Dose], _ label: String) -> String {
     doses.count == 1 ? book.meds.find(doses[0].medId)?.name ?? label : label
 }
 
-private func taken(_ what: String, _ at: String) -> String {
-    at.prefix(16) == nowKey().prefix(16) ? "\(what) taken" : "\(what) taken at \(fmtTime(at))"
-}
-
 func take(_ book: Book, _ doses: [Dose], _ label: String, at: String = nowKey()) -> Outcome? {
     let fresh = doses.filter { latestLog(book.logs, $0.medId, $0.due)?.status != .taken }
     if fresh.isEmpty { return nil }
     func amount(_ d: Dose) -> Double { d.amount ?? book.meds.find(d.medId)?.amount ?? 1 }
     let (a, u1) = putLogs(book, fresh.map { DoseLog(medId: $0.medId, due: $0.due, status: .taken, amount: amount($0), at: at) })
     let (b, u2) = adjustStock(a, fresh.map { ($0.medId, -amount($0)) })
-    return Outcome(book: b, undo: chain(u1, u2), message: taken(subject(book, fresh, label), at), feel: .taken)
+    return Outcome(book: b, undo: chain(u1, u2), message: "\(subject(book, fresh, label)) taken", feel: .taken)
 }
 
 func takeOnTime(_ book: Book, _ doses: [Dose], _ label: String) -> Outcome? {
@@ -87,7 +83,7 @@ func takeOnTime(_ book: Book, _ doses: [Dose], _ label: String) -> Outcome? {
     let (a, u1) = putLogs(book, fresh.map { DoseLog(medId: $0.medId, due: $0.due, status: .taken, amount: amount($0), at: String($0.due.prefix(16))) })
     let (b, u2) = adjustStock(a, fresh.map { ($0.medId, -amount($0)) })
     let same = fresh.allSatisfy { $0.due == first.due }
-    return Outcome(book: b, undo: chain(u1, u2), message: same ? taken(subject(book, fresh, label), first.due) : "\(plural(fresh.count, "dose")) logged on time", feel: .taken)
+    return Outcome(book: b, undo: chain(u1, u2), message: same ? "\(subject(book, fresh, label)) taken" : "\(plural(fresh.count, "dose")) logged on time", feel: .taken)
 }
 
 func skip(_ book: Book, _ doses: [Dose], _ label: String, at: String = nowKey()) -> Outcome? {
@@ -109,7 +105,7 @@ func snooze(_ book: Book, _ group: DoseGroup, minutes: Int, now: Date = Clock.no
     }
     if open.isEmpty { return nil }
     let (a, u) = putLogs(book, open.map { DoseLog(medId: $0.medId, due: $0.due, status: .snoozed, snoozeUntil: until) })
-    return Outcome(book: a, undo: u, message: "\(subject(book, open, group.label)) moved to \(fmtTime(until))", feel: .snooze)
+    return Outcome(book: a, undo: u, message: "Snoozed to \(fmtTime(until))", feel: .snooze)
 }
 
 func unlog(_ book: Book, _ dose: Dose) -> Outcome? {
@@ -124,7 +120,7 @@ func unlog(_ book: Book, _ dose: Dose) -> Outcome? {
 func takePrn(_ book: Book, _ med: Medicine, at: String = nowKey()) -> Outcome {
     let (a, u1) = putLogs(book, [DoseLog(medId: med.id, due: at, status: .taken, amount: med.amount, at: at)])
     let (b, u2) = adjustStock(a, [(med.id, -med.amount)])
-    return Outcome(book: b, undo: chain(u1, u2), message: taken(med.name, at), feel: .taken)
+    return Outcome(book: b, undo: chain(u1, u2), message: "\(med.name) taken", feel: .taken)
 }
 
 func refill(_ book: Book, _ med: Medicine) -> Outcome {

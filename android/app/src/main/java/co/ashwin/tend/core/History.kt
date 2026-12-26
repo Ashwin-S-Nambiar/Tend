@@ -85,7 +85,7 @@ fun record(data: Data, entry: Entry, status: DoseStatus, at: String? = null): Ou
     val stamp = at ?: entry.due.take(16)
     val (a, u1) = putLogs(data, listOf(DoseLog(entry.medId, entry.due, status, if (status == DoseStatus.Taken) entry.amount else null, stamp)))
     val (b, u2) = adjustStock(a, listOf(StockChange(entry.medId, was - takes)))
-    val text = if (status == DoseStatus.Taken) "${entry.name} taken at ${fmtTime(stamp)}" else "${entry.name} skipped"
+    val text = if (status == DoseStatus.Taken) "${entry.name} taken" else "${entry.name} skipped"
     return Outcome(b, { d -> u1(u2(d)) }, text, if (status == DoseStatus.Taken) Feel.Taken else Feel.Skip)
 }
 

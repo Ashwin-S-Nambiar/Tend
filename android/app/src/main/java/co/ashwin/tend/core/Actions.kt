@@ -76,9 +76,6 @@ private fun chain(vararg undos: Edit): Edit = { d -> undos.reversed().fold(d) { 
 private fun subject(data: Data, doses: List<Dose>, label: String) =
     if (doses.size == 1) medById(data.meds, doses[0].medId)?.name ?: label else label
 
-private fun taken(what: String, at: String) =
-    if (at.take(16) == nowKey().take(16)) "$what taken" else "$what taken at ${fmtTime(at)}"
-
 fun take(data: Data, doses: List<Dose>, label: String, at: String = nowKey()): Outcome? {
     val fresh = doses.filter { d -> data.logs.find { it.same(d.medId, d.due) }?.status != DoseStatus.Taken }
     if (fresh.isEmpty()) return null
@@ -87,7 +84,7 @@ fun take(data: Data, doses: List<Dose>, label: String, at: String = nowKey()): O
     }
     val (a, u1) = putLogs(data, logs)
     val (b, u2) = adjustStock(a, fresh.map { d -> StockChange(d.medId, -(d.amount ?: medById(data.meds, d.medId)?.amount ?: 1.0)) })
-    return Outcome(b, chain(u1, u2), taken(subject(data, fresh, label), at), Feel.Taken)
+    return Outcome(b, chain(u1, u2), "${subject(data, fresh, label)} taken", Feel.Taken)
 }
 
 fun takeOnTime(data: Data, doses: List<Dose>, label: String): Outcome? {
@@ -97,7 +94,7 @@ fun takeOnTime(data: Data, doses: List<Dose>, label: String): Outcome? {
     val (a, u1) = putLogs(data, fresh.map { DoseLog(it.medId, it.due, DoseStatus.Taken, amount = amount(it), at = it.due.take(16)) })
     val (b, u2) = adjustStock(a, fresh.map { StockChange(it.medId, -amount(it)) })
     val same = fresh.all { it.due == fresh[0].due }
-    return Outcome(b, chain(u1, u2), if (same) taken(subject(data, fresh, label), fresh[0].due) else "${plural(fresh.size, "dose")} logged on time", Feel.Taken)
+    return Outcome(b, chain(u1, u2), if (same) "${subject(data, fresh, label)} taken" else "${plural(fresh.size, "dose")} logged on time", Feel.Taken)
 }
 
 fun skip(data: Data, doses: List<Dose>, label: String, at: String = nowKey()): Outcome? {
@@ -122,7 +119,7 @@ fun snooze(data: Data, group: Group, minutes: Long, now: Instant = clock()): Out
     }
     if (open.isEmpty()) return null
     val (a, u) = putLogs(data, open.map { DoseLog(it.medId, it.due, DoseStatus.Snoozed, snoozeUntil = until) })
-    return Outcome(a, u, "${subject(data, open, group.label)} moved to ${fmtTime(until)}", Feel.Snooze)
+    return Outcome(a, u, "Snoozed to ${fmtTime(until)}", Feel.Snooze)
 }
 
 fun unlog(data: Data, dose: Dose): Outcome? {
@@ -138,7 +135,7 @@ fun unlog(data: Data, dose: Dose): Outcome? {
 fun takePrn(data: Data, med: Medicine, at: String = nowKey()): Outcome {
     val (a, u1) = putLogs(data, listOf(DoseLog(med.id, at, DoseStatus.Taken, amount = med.amount, at = at)))
     val (b, u2) = adjustStock(a, listOf(StockChange(med.id, -med.amount)))
-    return Outcome(b, chain(u1, u2), taken(med.name, at), Feel.Taken)
+    return Outcome(b, chain(u1, u2), "${med.name} taken", Feel.Taken)
 }
 
 fun refill(data: Data, med: Medicine): Outcome {

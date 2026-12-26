@@ -96,7 +96,7 @@ func record(_ book: Book, _ entry: LogEntry, _ status: DoseStatus, at: String? =
     let stamp = at ?? String(entry.due.prefix(16))
     let (a, u1) = putLogs(book, [DoseLog(medId: entry.medId, due: entry.due, status: status, amount: taking ? entry.amount : nil, at: stamp)])
     let (b, u2) = adjustStock(a, [(entry.medId, was - (taking ? entry.amount : 0))])
-    return Outcome(book: b, undo: { u1(u2($0)) }, message: taking ? "\(entry.name) taken at \(fmtTime(stamp))" : "\(entry.name) skipped", feel: taking ? .taken : .skip)
+    return Outcome(book: b, undo: { u1(u2($0)) }, message: taking ? "\(entry.name) taken" : "\(entry.name) skipped", feel: taking ? .taken : .skip)
 }
 
 func erase(_ book: Book, _ entry: LogEntry) -> Outcome {
