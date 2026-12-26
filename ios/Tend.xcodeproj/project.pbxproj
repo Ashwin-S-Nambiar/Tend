@@ -1,0 +1,433 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+		7E4D00000000000000000002 /* TendWidgets.appex */ = {isa = PBXBuildFile; fileRef = 7E4D00000000000000000003; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		7E4D00000000000000000004 = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 7E4D00000000000000000005;
+			proxyType = 1;
+			remoteGlobalIDString = 7E4D00000000000000000006;
+			remoteInfo = TendWidgets;
+		};
+		7E4D00000000000000000007 = {
+			isa = PBXTargetDependency;
+			target = 7E4D00000000000000000006;
+			targetProxy = 7E4D00000000000000000004;
+		};
+		7E4D00000000000000000008 = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 7E4D00000000000000000005;
+			proxyType = 1;
+			remoteGlobalIDString = 7E4D00000000000000000009;
+			remoteInfo = Tend;
+		};
+		7E4D0000000000000000000A = {
+			isa = PBXTargetDependency;
+			target = 7E4D00000000000000000009;
+			targetProxy = 7E4D00000000000000000008;
+		};
+		7E4D0000000000000000000B /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				7E4D00000000000000000002,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7E4D0000000000000000000C /* Tend.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Tend.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		7E4D00000000000000000003 /* TendWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = TendWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		7E4D0000000000000000000D /* TendTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = TendTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		7E4D00000000000000000001 = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Fonts/Gabarito.ttf,
+				Fonts/RethinkSans.ttf,
+			);
+			target = 7E4D00000000000000000006;
+		};
+		7E4D0000000000000000000E /* Core */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Core;
+			sourceTree = "<group>";
+		};
+		7E4D0000000000000000000F /* App */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				7E4D00000000000000000001,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		7E4D00000000000000000010 /* Widgets */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Widgets;
+			sourceTree = "<group>";
+		};
+		7E4D00000000000000000011 /* Tests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Tests;
+			sourceTree = "<group>";
+		};
+		7E4D00000000000000000012 /* Config */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = Config;
+			sourceTree = "<group>";
+		};
+		7E4D00000000000000000013 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				7E4D0000000000000000000C,
+				7E4D00000000000000000003,
+				7E4D0000000000000000000D,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		7E4D00000000000000000014 = {
+			isa = PBXGroup;
+			children = (
+				7E4D0000000000000000000E /* Core */,
+				7E4D0000000000000000000F /* App */,
+				7E4D00000000000000000010 /* Widgets */,
+				7E4D00000000000000000011 /* Tests */,
+				7E4D00000000000000000012 /* Config */,
+				7E4D00000000000000000013 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		7E4D00000000000000000015 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7E4D00000000000000000016 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7E4D00000000000000000017 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7E4D00000000000000000009 /* Tend */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7E4D00000000000000000018;
+			buildPhases = (
+				7E4D00000000000000000015 /* Sources */,
+				7E4D00000000000000000016 /* Frameworks */,
+				7E4D00000000000000000017 /* Resources */,
+				7E4D0000000000000000000B,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				7E4D00000000000000000007,
+			);
+			fileSystemSynchronizedGroups = (
+				7E4D0000000000000000000F,
+				7E4D0000000000000000000E,
+			);
+			name = Tend;
+			productName = Tend;
+			productReference = 7E4D0000000000000000000C;
+			productType = "com.apple.product-type.application";
+		};
+		7E4D00000000000000000019 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7E4D0000000000000000001A /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7E4D0000000000000000001B /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7E4D00000000000000000006 /* TendWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7E4D0000000000000000001C;
+			buildPhases = (
+				7E4D00000000000000000019 /* Sources */,
+				7E4D0000000000000000001A /* Frameworks */,
+				7E4D0000000000000000001B /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				7E4D00000000000000000010,
+				7E4D0000000000000000000E,
+			);
+			name = TendWidgets;
+			productName = TendWidgets;
+			productReference = 7E4D00000000000000000003;
+			productType = "com.apple.product-type.app-extension";
+		};
+		7E4D0000000000000000001D /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7E4D0000000000000000001E /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7E4D0000000000000000001F /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7E4D00000000000000000020 /* TendTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7E4D00000000000000000021;
+			buildPhases = (
+				7E4D0000000000000000001D /* Sources */,
+				7E4D0000000000000000001E /* Frameworks */,
+				7E4D0000000000000000001F /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				7E4D0000000000000000000A,
+			);
+			fileSystemSynchronizedGroups = (
+				7E4D00000000000000000011,
+			);
+			name = TendTests;
+			productName = TendTests;
+			productReference = 7E4D0000000000000000000D;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		7E4D00000000000000000005 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2730;
+				LastUpgradeCheck = 2730;
+				TargetAttributes = {
+					7E4D00000000000000000020 = {
+						TestTargetID = 7E4D00000000000000000009;
+					};
+				};
+			};
+			buildConfigurationList = 7E4D00000000000000000022;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 7E4D00000000000000000014;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 7E4D00000000000000000013;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				7E4D00000000000000000009 /* Tend */,
+				7E4D00000000000000000006 /* TendWidgets */,
+				7E4D00000000000000000020 /* TendTests */,
+			);
+		};
+		7E4D00000000000000000023 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.1;
+				MARKETING_VERSION = 1.1.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		7E4D00000000000000000024 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.1;
+				MARKETING_VERSION = 1.1.0;
+				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		7E4D00000000000000000022 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7E4D00000000000000000023 /* Debug */,
+				7E4D00000000000000000024 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		7E4D00000000000000000025 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Config/Tend.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/Tend.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Tend;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = in.co.ashwin.tend;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Debug;
+		};
+		7E4D00000000000000000026 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Config/Tend.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/Tend.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Tend;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = in.co.ashwin.tend;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+			};
+			name = Release;
+		};
+		7E4D00000000000000000018 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7E4D00000000000000000025 /* Debug */,
+				7E4D00000000000000000026 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		7E4D00000000000000000027 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Config/Tend.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/TendWidgets.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Tend;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = in.co.ashwin.tend.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
+		};
+		7E4D00000000000000000028 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Config/Tend.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/TendWidgets.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Tend;
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks";
+				PRODUCT_BUNDLE_IDENTIFIER = in.co.ashwin.tend.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+			};
+			name = Release;
+		};
+		7E4D0000000000000000001C = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7E4D00000000000000000027 /* Debug */,
+				7E4D00000000000000000028 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		7E4D00000000000000000029 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = in.co.ashwin.tend.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Tend.app/Tend";
+			};
+			name = Debug;
+		};
+		7E4D0000000000000000002A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = in.co.ashwin.tend.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Tend.app/Tend";
+			};
+			name = Release;
+		};
+		7E4D00000000000000000021 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7E4D00000000000000000029 /* Debug */,
+				7E4D0000000000000000002A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+	};
+	rootObject = 7E4D00000000000000000005 /* Project object */;
+}
