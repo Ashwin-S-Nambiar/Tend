@@ -92,10 +92,6 @@ fetch('https://api.github.com/repos/Ashwin-S-Nambiar/Tend/releases/latest')
         )) {
           if (os === 'android' || a.closest('#install')) a.href = url;
         }
-      } else if (os === 'iphone') {
-        document
-          .querySelector('#install [data-ipa-note]')
-          ?.removeAttribute('hidden');
       }
     }
   })
