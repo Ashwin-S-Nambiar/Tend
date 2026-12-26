@@ -32,6 +32,7 @@ this repo holds the ios app in [`ios/`](./ios/README.md), the android app in [`a
   <img src="./docs/screenshots/iphone-night.webp" width="30%" alt="After the last dose on iPhone: a navy sky with a moon, Pip asleep and All done for today, 10 of 10 logged">
 </p>
 
+- **a short start.** the first run asks for a name if you want to be greeted by it, your usual wake, meal and sleep times, and permission to remind you.
 - **times around your day.** link a medicine to waking, a meal or bedtime, or give it a clock time. move breakfast and everything tied to it moves too. weekends can have their own times.
 - **different doses at different times,** like 14, 8 and 6 units of insulin across meals. tend records the plan; it never calculates doses.
 - **on the minute,** with a follow-up 30 minutes later if nothing is logged.
@@ -69,8 +70,6 @@ tend isn't on the app store or the play store. each release has a file for both.
 - **android 8 and up.** open the apk and allow your browser to install apps once. updates install over the top.
 - **iphone and ipad on ios 26.1 and up.** the ipa isn't signed, so sign it with your own apple account through [sidestore](https://sidestore.io), [altstore](https://altstore.io) or xcode, then turn on developer mode and trust it in settings. a free account works, but the app has to be refreshed every 7 days; a paid developer account stretches that to a year.
 
-the first ipa comes with the release after v1.0.1. until then, build it from [`ios/`](./ios/README.md).
-
 ## how reminders work
 
 both apps turn schedules into the same list of reminders and follow-ups with the same pure code, once in kotlin (`core/Reminders.kt`) and once in swift (`Core/Reminders.swift`). they differ in how the phone is told.
@@ -88,6 +87,7 @@ the object is pip's day: sunrise, noon, dusk and night, each with its own wash, 
 - **type.** gabarito for headings and buttons, rethink sans for reading.
 - **glass.** bars, buttons and menus are liquid glass over pip's sky: the system's own on ios, and [backdrop](https://github.com/Kyant0/AndroidLiquidGlass) on android.
 - **sheets.** the system's on ios. on android, one component with 1:1 drag, rubber-banding, flick to close and predictive back, narrower on tablets.
+- **one sunrise.** the launch screen, the first run and today share the same sky, so pip flies from one to the next without a cut.
 - **sound and touch.** every sound is synthesized, paired with a named haptic, and silenced by reduced motion.
 - **night.** after the last bedtime dose, today turns navy with a sleeping pip, and the bars go navy with it in either theme.
 - **the page.** one day, scrolled from a 7:45 am dose to pip asleep at 10:35 pm, with real screenshots in css device frames for either phone. nothing shifts as it loads.
