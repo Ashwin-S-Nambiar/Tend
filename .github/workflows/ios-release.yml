@@ -17,23 +17,12 @@ env:
 
 jobs:
   ipa:
-    name: ipa on ${{ matrix.runner }}
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 20
-    continue-on-error: true
-    strategy:
-      fail-fast: false
-      matrix:
-        runner: [xcode-27, macos-26, macos-26-intel]
+    runs-on: macos-26
+    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           ref: ${{ env.TAG || github.sha }}
-
-      - name: Use the current packaging script
-        run: |
-          git fetch --depth 1 origin "$GITHUB_SHA"
-          git checkout FETCH_HEAD -- ios/ipa.sh
 
       - name: Use the newest Xcode
         run: |
@@ -56,35 +45,6 @@ jobs:
           test -d "$app/PlugIns/TendWidgets.appex"
           test -z "$(find "$RUNNER_TEMP/check" -name '._*')"
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ipa-${{ matrix.runner }}
-          path: ${{ runner.temp }}/ipa/*.ipa
-          if-no-files-found: error
-
-  release:
-    needs: ipa
-    if: ${{ !cancelled() }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: ipa-*
-          path: ipas
-
-      - name: Pick a build
-        run: |
-          for runner in xcode-27 macos-26 macos-26-intel; do
-            for ipa in "ipas/ipa-$runner"/*.ipa; do
-              [ -f "$ipa" ] || continue
-              echo "Using the $runner build"
-              echo "IPA=$ipa" >> "$GITHUB_ENV"
-              exit 0
-            done
-          done
-          echo "No runner produced an IPA" >&2
-          exit 1
-
       - name: Attach to the release
         if: env.TAG != ''
         env:
@@ -95,4 +55,4 @@ jobs:
             gh release view "$TAG" >/dev/null 2>&1 && break
             sleep 30
           done
-          gh release upload "$TAG" "$IPA" --clobber
+          gh release upload "$TAG" "$RUNNER_TEMP"/ipa/*.ipa --clobber
