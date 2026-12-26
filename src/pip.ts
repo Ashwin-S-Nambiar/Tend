@@ -67,8 +67,8 @@ function target(e: Rig, t: number) {
   }
   if (m === 'hello') {
     k = 1;
-    span = 26;
-    sw = 8;
+    span = 19;
+    sw = 7.5;
     gx = 0;
     gy = -2;
     track = false;
