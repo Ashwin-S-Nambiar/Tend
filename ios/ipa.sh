@@ -13,6 +13,6 @@ for bundle in "$out/Payload/Tend.app/PlugIns/TendWidgets.appex" "$out/Payload/Te
   codesign --force --sign - --entitlements Config/Tend.entitlements "$bundle"
 done
 rm -f "$out/tend-$version.ipa"
-(cd "$out" && ditto -c -k --keepParent Payload "tend-$version.ipa")
+(cd "$out" && ditto -c -k --norsrc --noextattr --keepParent Payload "tend-$version.ipa")
 rm -rf "$out/Payload"
 echo "$out/tend-$version.ipa"
