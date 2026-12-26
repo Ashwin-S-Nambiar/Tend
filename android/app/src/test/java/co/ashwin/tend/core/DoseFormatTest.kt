@@ -35,7 +35,10 @@ class DoseFormatTest {
         assertEquals("at bedtime", anchorText(bed()))
         assertEquals("on waking", anchorText(Anchor.AtRoutine(RoutineId.Wake, 0)))
         val text = scheduleText(Schedule.Daily(listOf(di(), br())))
-        assertEquals("Every day, at breakfast and at dinner", text)
+        assertEquals("Every day, at breakfast and dinner", text)
+        assertEquals("Every day, 15 min before breakfast, lunch and dinner", scheduleText(Schedule.Daily(listOf(br(-15), Anchor.AtRoutine(RoutineId.Lunch, -15), di(-15)))))
+        assertEquals("Every day, 15 min before breakfast and dinner, and at bedtime", scheduleText(Schedule.Daily(listOf(br(-15), di(-15), bed()))))
+        assertEquals("Every day" to "At breakfast and dinner", scheduleParts(Schedule.Daily(listOf(di(), br()))))
         assertFalse(Regex("\\b(OD|BD|QD|TDS)\\b").containsMatchIn(text))
     }
 

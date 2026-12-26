@@ -64,12 +64,18 @@ fun medicineDose(med: Medicine, amount: Double = med.amount): String {
     return med.doseUnit?.let { "${fmtAmount(amount)} ${it.label}" } ?: fmtDose(med.form, amount)
 }
 
+private fun variedDose(med: Medicine, amounts: List<Double>): String {
+    if (med.form == Form.Cream && med.instructions != null) return med.instructions
+    val unit = med.doseUnit?.label ?: NOUN.getValue(med.form).second
+    return "${amounts.joinToString(" / ") { fmtAmount(it) }} $unit"
+}
+
 fun doseLine(med: Medicine, withFood: Boolean = true, amount: Double? = null): String {
     val parts = mutableListOf<String>()
     if (med.strengthLabel != null) parts += med.strengthLabel else med.strength?.let { parts += fmtStrength(it) }
     val at = med.schedule.anchors
     val varies = at != null && at.any { it.amount != null && it.amount != med.amount }
-    parts += if (amount == null && varies) at.joinToString(" / ") { medicineDose(med, it.amount ?: med.amount) }
+    parts += if (amount == null && varies) variedDose(med, at.map { it.amount ?: med.amount })
     else medicineDose(med, amount ?: med.amount)
     med.site?.let { parts += it }
     if (withFood) med.food?.let { parts += FOOD_TEXT.getValue(it) }
@@ -110,7 +116,26 @@ private fun sortKey(a: Anchor) = when (a) {
     is Anchor.AtRoutine -> ROUTINE_BASE.getValue(a.routine) + a.offsetMin
 }
 
-private fun anchorsText(at: List<Anchor>) = list(at.sortedBy(::sortKey).map(::anchorText))
+private fun anchorsText(at: List<Anchor>): String {
+    val runs = mutableListOf<MutableList<Anchor>>()
+    for (a in at.sortedBy(::sortKey)) {
+        val last = runs.lastOrNull()?.last()
+        val joins = a is Anchor.AtRoutine && last is Anchor.AtRoutine && a.offsetMin == last.offsetMin && RoutineId.Wake !in listOf(a.routine, last.routine)
+        if (joins) runs.last() += a else runs += mutableListOf(a)
+    }
+    val parts = runs.map { run ->
+        val rest = run.drop(1).map { ROUTINE_NAME.getValue((it as Anchor.AtRoutine).routine).lowercase() }
+        list(listOf(anchorText(run[0])) + rest)
+    }
+    return if (runs.any { it.size > 1 } && parts.size > 1) parts.dropLast(1).joinToString(", ") + ", and " + parts.last() else list(parts)
+}
+
+fun scheduleParts(s: Schedule): Pair<String, String?> {
+    val text = scheduleText(s)
+    val at = s.anchors ?: return text to null
+    val times = anchorsText(at)
+    return text.removeSuffix(", $times") to times.replaceFirstChar { it.uppercase() }
+}
 
 fun scheduleText(s: Schedule): String = when (s) {
     is Schedule.Daily -> "Every day, ${anchorsText(s.at)}"
@@ -130,7 +155,7 @@ fun scheduleText(s: Schedule): String = when (s) {
 }
 
 fun shortSchedule(s: Schedule): String = when (s) {
-    is Schedule.Daily -> if (s.at.size == 1) "Once a day" else "${s.at.size} times a day"
+    is Schedule.Daily -> when (s.at.size) { 1 -> "Once a day"; 2 -> "Twice a day"; else -> "${s.at.size} times a day" }
     is Schedule.Weekdays -> if (s.days.size == 1) DAY.getOrElse(s.days[0]) { "" } else "${s.days.size} days a week"
     is Schedule.Interval -> if (s.everyDays == 2) "Every other day" else "Every ${s.everyDays} days"
     is Schedule.Cycle -> "${s.on} on, ${s.off} off"
