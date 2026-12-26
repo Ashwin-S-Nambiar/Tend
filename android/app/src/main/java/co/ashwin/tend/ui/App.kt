@@ -1,5 +1,6 @@
 package co.ashwin.tend.ui
 
+import androidx.compose.ui.geometry.Rect
 import co.ashwin.tend.ui.screens.rememberToday
 import co.ashwin.tend.ui.screens.act
 import co.ashwin.tend.core.fmtTime
@@ -109,7 +110,6 @@ import co.ashwin.tend.ui.screens.MedicinesScreen
 import co.ashwin.tend.ui.screens.TodayPanel
 import co.ashwin.tend.ui.screens.TodayScreen
 import co.ashwin.tend.ui.screens.WelcomeScreen
-import co.ashwin.tend.ui.screens.WelcomeStage
 import co.ashwin.tend.ui.screens.YouScreen
 import kotlin.math.hypot
 import kotlinx.coroutines.CancellationException
@@ -125,7 +125,7 @@ object Chrome {
 
 /** Cross-fades every token, so theme and system changes ease rather than flash. */
 @Composable
-private fun animatePalette(target: Palette): Palette {
+fun animatePalette(target: Palette): Palette {
     @Composable
     fun c(v: Color) = animateColorAsState(v, tween(320, easing = EaseOut), label = "palette").value
     return Palette(
@@ -153,11 +153,13 @@ fun TendRoot(reduced: Boolean, splash: Boolean, onSplashDone: () -> Unit, setBar
         // Onboarding stays until it is finished or dismissed, even after its first medicine is added.
         val welcome = !s.settings.onboarded
         var leaving by remember { mutableStateOf(false) }
+        var carry by remember { mutableStateOf(false) }
         val iris = remember { Animatable(0f) }
         LaunchedEffect(leaving) {
             if (!leaving) return@LaunchedEffect
             iris.snapTo(0f)
-            iris.animateTo(1f, tween(if (reduced) 220 else 760, easing = if (reduced) EaseOut else FastOutSlowInEasing))
+            carry = !reduced
+            iris.animateTo(1f, tween(if (reduced) 220 else 620, easing = if (reduced) EaseOut else Glide))
             leaving = false
         }
         // The night sky takes the tab bar, rail and side pane with it, so no light strip sits under it.
@@ -174,11 +176,10 @@ fun TendRoot(reduced: Boolean, splash: Boolean, onSplashDone: () -> Unit, setBar
                 LaunchedEffect(Unit) { runCatching { keys.requestFocus() } }
                 Box(Modifier.fillMaxSize().background(palette.milk).focusRequester(keys).focusable().onKeyEvent(::shortcut)) {
                     Box(Modifier.fillMaxSize().layerBackdrop(page).background(palette.milk).semantics { if (overlays.any) hideFromAccessibility() }) {
-                        if (!welcome) Box(
-                            Modifier.fillMaxSize().graphicsLayer {
-                                val sc = if (leaving && !reduced) 0.94f + 0.06f * iris.value else 1f
-                                scaleX = sc; scaleY = sc
-                            },
+                        if (!welcome || Chrome.welcomeNight) Box(
+                            Modifier.fillMaxSize()
+                                .then(if (welcome) Modifier.semantics { hideFromAccessibility() } else Modifier)
+                                .drawWithContent { if (!welcome) drawContent() },
                         ) { Shell(layout) }
                         if (welcome || leaving) Box(
                             Modifier.fillMaxSize()
@@ -189,7 +190,7 @@ fun TendRoot(reduced: Boolean, splash: Boolean, onSplashDone: () -> Unit, setBar
                                 .drawWithContent {
                                     drawContent()
                                     if (leaving && !reduced) {
-                                        val c = WelcomeStage.pip?.center ?: center
+                                        val c = Stage.welcome?.center ?: center
                                         val far = hypot(maxOf(c.x, size.width - c.x), maxOf(c.y, size.height - c.y))
                                         drawCircle(Color.Black, far * iris.value, c, blendMode = BlendMode.Clear)
                                     }
@@ -198,6 +199,7 @@ fun TendRoot(reduced: Boolean, splash: Boolean, onSplashDone: () -> Unit, setBar
                             WelcomeScreen {
                                 Feels.haptic(Haptic.Success)
                                 Feels.sound(Sound.Taken)
+                                if (!reduced) Stage.landed = false
                                 leaving = true
                                 Repo.settings { it.copy(onboarded = true) }
                             }
@@ -212,6 +214,7 @@ fun TendRoot(reduced: Boolean, splash: Boolean, onSplashDone: () -> Unit, setBar
                         else Modifier.align(Alignment.BottomCenter)
                             .padding(bottom = Chrome.foot + 8.dp),
                     ) { CompositionLocalProvider(LocalGlass provides page) { ToastHost() } }
+                    if (carry) Carry(remember { Stage.welcome ?: Rect.Zero }) { Stage.landed = true; carry = false }
                     if (splash) Splash(dark && !welcome, welcome, onSplashDone)
                 }
             }
@@ -264,6 +267,11 @@ private fun Shell(layout: Layout) {
                             androidx.compose.ui.graphics.Brush.verticalGradient(
                                 0f to p.milk, top.value / (top.value + 6f) to p.milk, 1f to p.milk.copy(alpha = 0f),
                             ),
+                        ),
+                    )
+                    if (layout.phone && !Chrome.bleed) Box(
+                        Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(lift + BarHeight * 0.7f).background(
+                            androidx.compose.ui.graphics.Brush.verticalGradient(0f to p.milk.copy(alpha = 0f), 0.75f to p.milk, 1f to p.milk),
                         ),
                     )
                 }
@@ -440,7 +448,7 @@ private fun TabItem(t: Tab, modifier: Modifier, slim: Boolean = false, pill: Boo
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
     ) {
-        Icon(t.icon, fg, size = 24.dp, stroke = if (on) 2.4f else 2f)
+        Icon(if (on) t.lit else t.icon, fg, size = 26.dp)
         if (!slim) Line(t.label, body(11, if (on) 700 else 600, 1.2f, fg).copy(textAlign = TextAlign.Center))
     }
 }

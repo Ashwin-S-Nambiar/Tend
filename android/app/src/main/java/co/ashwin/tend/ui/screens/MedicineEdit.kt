@@ -1,5 +1,6 @@
 package co.ashwin.tend.ui.screens
 
+import com.google.mlkit.common.MlKit
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -392,6 +393,7 @@ private fun Shorthand(onApply: (Parsed) -> Unit) {
         if (!taken || uri == null) return@rememberLauncherForActivityResult
         scanning = true
         // On-device text recognition: the photo never leaves the phone.
+        MlKit.initialize(context)
         val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
         runCatching { InputImage.fromFilePath(context, uri) }.onSuccess { image ->
             recognizer.process(image)

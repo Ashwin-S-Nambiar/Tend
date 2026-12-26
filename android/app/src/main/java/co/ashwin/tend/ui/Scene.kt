@@ -86,7 +86,7 @@ fun DrawScope.drawScene(scene: Scene, palette: Palette, drift: Float = 0f) {
             val d = (min * 0.16f).coerceIn(44 * dp, 110 * dp)
             val right = (w * 0.14f).coerceIn(24 * dp, 180 * dp)
             val top = (h * 0.08f).coerceIn(16 * dp, 90 * dp)
-            val c = Offset(w - right - d / 2, top + d / 2)
+            val c = if (h > 480 * dp) Offset(w * 0.24f, h * 0.18f) else Offset(w - right - d / 2, top + d / 2)
             val moon = Path().apply { addOval(Rect(c, d / 2)) }
             val bite = Path().apply { addOval(Rect(c + Offset(-d * 0.3f, -d * 0.12f), d / 2 * 0.92f)) }
             drawPath(Path.combine(PathOperation.Difference, moon, bite), palette.star)
@@ -121,21 +121,22 @@ fun DrawScope.drawScene(scene: Scene, palette: Palette, drift: Float = 0f) {
 /** The small scene mark used in rows: sunrise, sun, setting sun, moon. */
 @Composable
 fun SceneIcon(scene: Scene, size: Dp = 26.dp, palette: Palette = LocalPalette.current) {
-    Canvas(Modifier.size(size)) {
-        val u = this.size.width / 26f
-        when (scene) {
-            Scene.Morning -> {
-                drawCircle(palette.sun, 7 * u, Offset(13 * u, 15 * u))
-                val p = Path().apply { moveTo(3 * u, 21 * u); quadraticTo(13 * u, 15 * u, 23 * u, 21 * u) }
-                drawPath(p, palette.sun, style = Stroke(2.5f * u, cap = StrokeCap.Round))
-            }
-            Scene.Afternoon -> drawCircle(palette.noon, 9 * u, Offset(13 * u, 13 * u))
-            Scene.Evening -> clipRect(0f, 0f, 26 * u, 18 * u) { drawCircle(palette.dusk, 10 * u, Offset(13 * u, 18 * u)) }
-            Scene.Night -> {
-                val moon = Path().apply { addOval(Rect(Offset(12 * u, 14 * u), 9 * u)) }
-                val bite = Path().apply { addOval(Rect(Offset(18 * u, 9 * u), 8 * u)) }
-                drawPath(Path.combine(PathOperation.Difference, moon, bite), palette.star)
-            }
+    Canvas(Modifier.size(size)) { drawSceneIcon(scene, palette, this.size.width / 26f) }
+}
+
+fun DrawScope.drawSceneIcon(scene: Scene, palette: Palette, u: Float) {
+    when (scene) {
+        Scene.Morning -> {
+            drawCircle(palette.sun, 7 * u, Offset(13 * u, 15 * u))
+            val p = Path().apply { moveTo(3 * u, 21 * u); quadraticTo(13 * u, 15 * u, 23 * u, 21 * u) }
+            drawPath(p, palette.sun, style = Stroke(2.5f * u, cap = StrokeCap.Round))
+        }
+        Scene.Afternoon -> drawCircle(palette.noon, 9 * u, Offset(13 * u, 13 * u))
+        Scene.Evening -> clipRect(0f, 0f, 26 * u, 18 * u) { drawCircle(palette.dusk, 10 * u, Offset(13 * u, 18 * u)) }
+        Scene.Night -> {
+            val moon = Path().apply { addOval(Rect(Offset(12 * u, 14 * u), 9 * u)) }
+            val bite = Path().apply { addOval(Rect(Offset(18 * u, 9 * u), 8 * u)) }
+            drawPath(Path.combine(PathOperation.Difference, moon, bite), palette.star)
         }
     }
 }

@@ -1,5 +1,6 @@
 package co.ashwin.tend.ui.screens
 
+import co.ashwin.tend.ui.Ruled
 import co.ashwin.tend.ui.edge
 import co.ashwin.tend.ui.SwipeRow
 import co.ashwin.tend.ui.SwipeAct
@@ -345,7 +346,7 @@ fun HistoryScreen(top: Dp, selected: String? = null, part: HistoryPart = History
             item("d$d") {
                 Wide(Modifier.animateItem().padding(bottom = 12.dp)) {
                     CardBox(padding = 6.dp) {
-                        Column { list.forEach { e -> EntryRow(e, medById(s.meds, e.medId)) { editing = e } } }
+                        Ruled(gap = 1.dp, inset = 64.dp) { list.forEach { e -> EntryRow(e, medById(s.meds, e.medId)) { editing = e } } }
                     }
                 }
             }
@@ -368,8 +369,8 @@ fun HistoryScreen(top: Dp, selected: String? = null, part: HistoryPart = History
         onClose = { sharing = false },
         title = "Share ${fmtDay(period.from, "d MMM")} to ${fmtDay(minOf(period.to, today), "d MMM")}",
         actions = listOf(
-            SheetAction("As a spreadsheet", Ic.History) { shareCsv(context, historyCsv(s.meds, mine), period) },
-            SheetAction("As text", Ic.Card) { shareText(context, summaryText(mine, counts, period, today), "My medicine history") },
+            SheetAction("As a spreadsheet", Ic.List) { shareCsv(context, historyCsv(s.meds, mine), period) },
+            SheetAction("As text", Ic.Text) { shareText(context, summaryText(mine, counts, period, today), "My medicine history") },
         ),
     )
 }
@@ -490,7 +491,7 @@ private fun EntryRow(e: Entry, med: Medicine?, onClick: () -> Unit) {
         hold, { hold = false }, e.name,
         listOfNotNull(
             if (!e.prn && e.status != EntryStatus.Taken) SheetAction("Taken on time", Ic.Check) { taken() } else null,
-            SheetAction("Change the time", Ic.Clock) { onClick() },
+            SheetAction("Change the time", Ic.Logtime) { onClick() },
             if (!e.prn && e.status != EntryStatus.Skipped) SheetAction("Skipped", Ic.Skip) { skipped() } else null,
             if (logged) SheetAction(if (e.prn) "Remove" else "Clear", Ic.Trash, danger = true) { clear() } else null,
         ),
@@ -551,7 +552,7 @@ private fun EntrySheet(entry: Entry?, onDone: () -> Unit) {
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (!e.prn && e.status != EntryStatus.Taken) SheetRow("Taken on time", Ic.Check) { done(record(Repo.now.data, e, DoseStatus.Taken)) }
-            SheetRow(if (e.status == EntryStatus.Taken) "Change the time" else "Taken at another time", Ic.Clock) { late = true }
+            SheetRow(if (e.status == EntryStatus.Taken) "Change the time" else "Taken at another time", Ic.Logtime) { late = true }
             if (!e.prn && e.status != EntryStatus.Skipped) SheetRow("Skipped", Ic.Skip) { done(record(Repo.now.data, e, DoseStatus.Skipped)) }
             if (logged) SheetRow(if (e.prn) "Remove this entry" else "Clear this entry", Ic.Trash, danger = true) { done(erase(Repo.now.data, e)) }
         }
@@ -623,12 +624,12 @@ fun DayView(date: String?, top: Dp, page: Boolean) {
                         Line(SCENE_NAME.getValue(scene), body(16, 700, 1.3f, p.ink), Modifier.weight(1f))
                         Line(fmtTime(due), body(14, 400, 1.3f, p.soft))
                     }
-                    Column { es.forEach { e -> EntryRow(e, medById(s.meds, e.medId)) { editing = e } } }
+                    Ruled(gap = 1.dp, inset = 64.dp) { es.forEach { e -> EntryRow(e, medById(s.meds, e.medId)) { editing = e } } }
                 }
             }
             if (prn.isNotEmpty()) CardBox(padding = 8.dp) {
                 Line("When needed", body(16, 700, 1.3f, p.ink), Modifier.padding(start = 8.dp, top = 6.dp))
-                Column { prn.forEach { e -> EntryRow(e, medById(s.meds, e.medId)) { editing = e } } }
+                Ruled(gap = 1.dp, inset = 64.dp) { prn.forEach { e -> EntryRow(e, medById(s.meds, e.medId)) { editing = e } } }
             }
             if (list.any { it.status == EntryStatus.Missed }) Txt("Tap a dose to say what happened.", body(14, 400, 1.4f, p.soft).copy(textAlign = TextAlign.Center), Modifier.fillMaxWidth())
         }

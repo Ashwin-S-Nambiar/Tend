@@ -127,3 +127,14 @@ fun lastDays(meds: List<Medicine>, routines: List<Routine>, logs: List<DoseLog>,
 
 fun joinNames(xs: List<String>): String =
     if (xs.size < 2) xs.joinToString("") else xs.dropLast(1).joinToString(", ") + " and " + xs.last()
+
+fun greeting(hour: Int) = when {
+    hour < 5 -> "Good night"
+    hour < 12 -> "Good morning"
+    hour < 17 -> "Good afternoon"
+    else -> "Good evening"
+}
+
+fun greeting(hour: Int, name: String) = if (name.isEmpty()) greeting(hour) else "${greeting(hour)}, $name"
+
+fun tidyName(raw: String) = raw.split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ").take(24).trim()

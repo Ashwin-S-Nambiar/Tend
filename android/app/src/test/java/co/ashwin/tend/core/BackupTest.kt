@@ -83,4 +83,19 @@ class BackupTest {
         val offenders = dir.listFiles()!!.filter { f -> f.readLines().any { it.startsWith("import android") || it.startsWith("import androidx") } }
         assertEquals(emptyList<File>(), offenders)
     }
+
+    @Test fun `the name travels with the backup and old backups have none`() {
+        val out = exportBackup(emptyList(), emptyList(), emptyList(), "Asha")
+        assertEquals("Asha", readBackup(out).name)
+        assertFalse(exportBackup(emptyList(), emptyList(), emptyList()).contains("name"))
+        assertEquals(null, readBackup(web).name)
+    }
+
+    @Test fun `names are tidied before they reach the greeting`() {
+        assertEquals("Asha Rao", tidyName("  Asha   Rao \n"))
+        assertEquals(24, tidyName("a".repeat(40)).length)
+        assertTrue(tidyName("   ").isEmpty())
+        assertEquals("Good morning", greeting(9, ""))
+        assertEquals("Good evening, Asha", greeting(18, "Asha"))
+    }
 }

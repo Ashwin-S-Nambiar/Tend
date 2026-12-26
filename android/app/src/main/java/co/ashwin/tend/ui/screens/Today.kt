@@ -1,5 +1,7 @@
 package co.ashwin.tend.ui.screens
 
+import co.ashwin.tend.core.greeting
+import co.ashwin.tend.ui.landing
 import co.ashwin.tend.ui.SwipeAct
 import co.ashwin.tend.ui.GlassMenu
 import co.ashwin.tend.ui.TitleRow
@@ -108,6 +110,7 @@ import co.ashwin.tend.ui.Mood
 import co.ashwin.tend.ui.Nav
 import co.ashwin.tend.ui.Over
 import co.ashwin.tend.ui.Pip
+import co.ashwin.tend.ui.Tick
 import co.ashwin.tend.ui.PillChip
 import co.ashwin.tend.ui.RefillButton
 import co.ashwin.tend.ui.Route
@@ -134,13 +137,6 @@ fun act(outcome: Outcome?) {
     val undo = Repo.apply(outcome)
     Feels.feel(outcome.feel)
     toast(outcome.message, undo)
-}
-
-fun greeting(hour: Int) = when {
-    hour < 5 -> "Good night"
-    hour < 12 -> "Good morning"
-    hour < 17 -> "Good afternoon"
-    else -> "Good evening"
 }
 
 @Composable
@@ -225,7 +221,7 @@ private fun Header(t: TodayModel) {
     val p = LocalPalette.current
     val l = LocalLayout.current
     Column {
-        TitleRow(greeting(t.now.atZone(deviceZone()).hour), fmtDay(t.today, "EEEE, d MMMM")) {
+        TitleRow(greeting(t.now.atZone(deviceZone()).hour, rememberStored().settings.name), fmtDay(t.today, "EEEE, d MMMM")) {
             if (l.phone) IconBtn(Ic.Plus, "Add medicine", tint = p.pipInk) { Nav.open(Over.Editor(null)) }
         }
         Box(Modifier.padding(horizontal = 4.dp)) { TravelChip() }
@@ -338,7 +334,7 @@ private fun DueCard(
                         Line(meta, display(14, 700, 1.25f, p.ink.copy(alpha = 0.8f)))
                         Line(title, display(if (big) 30 else 24, 800, 1.08f, p.ink), Modifier.semantics { heading() })
                     }
-                    Pip(mood, size = if (big) 128.dp else if (compact) 80.dp else 88.dp, poke = true, palette = p)
+                    Pip(mood, Modifier.landing(mood, p), size = if (big) 128.dp else if (compact) 80.dp else 88.dp, poke = true, palette = p)
                 }
                 if (compact) Spacer(Modifier.weight(1f))
                 if (!compact) {
@@ -397,14 +393,14 @@ private fun DueCard(
                     ) { onTake(slot, null) }
                     if (big) {
                         Btn("Snooze", kind = Kind.Ghost, icon = Ic.Snooze, enabled = !allTaken) { act(snooze(Repo.now.data, slot.group, 10)) }
-                        Btn("Skip", kind = Kind.Ghost, enabled = !allTaken) { act(skip(Repo.now.data, open, slot.label)) }
+                        Btn("Skip", kind = Kind.Ghost, icon = Ic.Skip, enabled = !allTaken) { act(skip(Repo.now.data, open, slot.label)) }
                     }
                     IconBtn(Ic.More, "More options", size = 52.dp, tone = if (night) androidx.compose.ui.graphics.Color(0x29FFFFFF) else p.card) { more = true }
                 }
                 if (behind >= 15 || wasLate && allTaken) Btn(
                     "Took ${if (slot.doses.size == 1) "it" else "them"} at ${fmtTime(slot.key)}",
                     if (big) Modifier.widthIn(min = 240.dp) else Modifier.fillMaxWidth(),
-                    Kind.Ghost, enabled = !allTaken, icon = Ic.Clock,
+                    Kind.Ghost, enabled = !allTaken, icon = Ic.Logtime,
                 ) { onTake(slot, slot.key) }
             }
         }
@@ -416,8 +412,8 @@ private fun DueCard(
         actions = listOf(
             SheetAction("Snooze 10 min", Ic.Snooze) { act(snooze(Repo.now.data, slot.group, 10)) },
             SheetAction("Snooze 30 min", Ic.Snooze) { act(snooze(Repo.now.data, slot.group, 30)) },
-            SheetAction("Taken at another time", Ic.Clock) { late = true },
-            SheetAction("Choose medicines", Ic.Check) { Nav.open(Over.Dose(slot.key)) },
+            SheetAction("Taken at another time", Ic.Logtime) { late = true },
+            SheetAction("Choose medicines", Ic.List) { Nav.open(Over.Dose(slot.key)) },
             SheetAction(if (open.size > 1) "Skip all" else "Skip", Ic.Skip, danger = true) { act(skip(Repo.now.data, open, slot.label)) },
         ),
     )
@@ -438,7 +434,7 @@ private fun AllDoneCard(t: TodayModel, modifier: Modifier = Modifier) {
     val first = next?.let { medById(t.meds, it.doses.first().medId) }
     Box(modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp)).heightIn(min = 200.dp)) {
         SceneArt(Scene.Evening, Modifier.matchParentSize())
-        Pip(Mood.Done, Modifier.align(Alignment.TopEnd).padding(16.dp), size = 104.dp, poke = true)
+        Pip(Mood.Done, Modifier.align(Alignment.TopEnd).padding(16.dp).landing(Mood.Done), size = 104.dp, poke = true)
         Column(Modifier.align(Alignment.BottomStart).padding(20.dp).padding(end = 96.dp)) {
             Line(if (t.missed.isEmpty()) "All done for now" else "Nothing due right now", display(24, 800, 1.15f, p.ink), Modifier.semantics { heading() })
             if (next != null && first != null) {
@@ -481,6 +477,7 @@ private fun PrnItem(row: PrnRow) {
     MedRow(
         row.med,
         withFood = false,
+        flat = true,
         extra = when {
             st?.full == true -> "${st.todayCount} today, the most"
             st?.nextAt != null -> "next from ${fmtTime(st.nextAt)}"
@@ -552,7 +549,7 @@ private fun MissedAction(text: String, color: androidx.compose.ui.graphics.Color
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
     ) {
-        icon?.let { Icon(it, color, size = 16.dp, stroke = 2.8f) }
+        icon?.let { Icon(it, color, size = 18.dp) }
         Line(text, display(15, 700, 1.2f, color))
     }
 }
@@ -598,7 +595,7 @@ fun SlotRow(slot: Slot, meds: List<Medicine>) {
             Line(names.joinToString(", "), body(14, 400, 1.35f, p.soft))
         }
         if (slot.state == GroupState.Done) {
-            Box(Modifier.size(28.dp).background(p.pipWash, CircleShape), contentAlignment = Alignment.Center) { Icon(Ic.Check, p.pipInk, size = 16.dp, stroke = 2.6f) }
+            Tick(size = 28.dp)
         } else Column(horizontalAlignment = Alignment.End) {
             Line(fmtTime(if (snoozed) slot.until!! else slot.key), display(15, 700, 1.2f, p.ink))
             status?.let { Line(it, body(13, 400, 1.35f, p.soft)) }
@@ -681,7 +678,7 @@ private fun Empty(top: androidx.compose.ui.unit.Dp) {
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
     ) {
         Spacer(Modifier.height(24.dp))
-        Pip(Mood.Hello, size = 160.dp, poke = true)
+        Pip(Mood.Hello, Modifier.landing(Mood.Hello), size = 160.dp, poke = true)
         Line("Nothing to tend yet", display(28, 800, 1.1f, p.ink).copy(textAlign = TextAlign.Center), Modifier.semantics { heading() })
         Txt("Add what you take and when, and Pip will keep the day in order.", body(17, 400, 1.45f, p.soft).copy(textAlign = TextAlign.Center), Modifier.widthIn(max = 320.dp))
         Btn("Add a medicine", Modifier.padding(top = 8.dp), icon = Ic.Plus) { Nav.open(Over.Editor(null)) }
@@ -708,7 +705,7 @@ private fun Night(t: TodayModel, top: androidx.compose.ui.unit.Dp) {
                 verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
             ) {
                 Spacer(Modifier.weight(1f))
-                Pip(Mood.Sleep, size = if (l.mode == Mode.Land) 120.dp else 176.dp, label = "Pip asleep", poke = true, palette = p)
+                Pip(Mood.Sleep, Modifier.landing(Mood.Sleep, p), size = if (l.mode == Mode.Land) 120.dp else 176.dp, label = "Pip asleep", poke = true, palette = p)
                 Line("All done for today", display(32, 800, 1.15f, p.ink).copy(textAlign = TextAlign.Center), Modifier.semantics { heading() })
                 Txt(
                     "${t.progress.done} of ${t.progress.total} logged." +

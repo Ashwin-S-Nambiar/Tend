@@ -1,5 +1,6 @@
 package co.ashwin.tend
 
+import kotlin.concurrent.thread
 import android.app.Application
 import co.ashwin.tend.alarm.Alarms
 import co.ashwin.tend.data.Repo
@@ -17,6 +18,6 @@ class TendApp : Application() {
             Alarms.replan(context)
             Widgets.updateAll(context)
         }
-        Alarms.replan(this)
+        thread(name = "replan") { Alarms.replan(this) }
     }
 }

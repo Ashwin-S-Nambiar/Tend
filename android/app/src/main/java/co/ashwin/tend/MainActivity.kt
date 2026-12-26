@@ -1,5 +1,6 @@
 package co.ashwin.tend
 
+import co.ashwin.tend.ui.Stage
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
@@ -30,6 +31,7 @@ class MainActivity : ComponentActivity() {
         // Our own splash draws the same frame, so the system one leaves at once with no fade.
         system.setOnExitAnimationListener { it.remove() }
         splash = savedInstanceState == null
+        Stage.landed = !splash
         reduced = reducedMotion(this)
         use24h = DateFormat.is24HourFormat(this)
         if (intent?.data?.host == "debug") Sample.run(this, intent?.data?.lastPathSegment)

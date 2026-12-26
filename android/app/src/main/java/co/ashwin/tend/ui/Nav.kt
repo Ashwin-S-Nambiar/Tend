@@ -6,11 +6,11 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
-enum class Tab(val label: String, val icon: Ic) {
-    Today("Today", Ic.Today),
-    Medicines("Medicines", Ic.Meds),
-    History("History", Ic.History),
-    You("You", Ic.You),
+enum class Tab(val label: String, val icon: Ic, val lit: Ic) {
+    Today("Today", Ic.Today, Ic.TodayOn),
+    Medicines("Medicines", Ic.Meds, Ic.MedsOn),
+    History("History", Ic.History, Ic.HistoryOn),
+    You("You", Ic.You, Ic.YouOn),
 }
 
 sealed interface Route {

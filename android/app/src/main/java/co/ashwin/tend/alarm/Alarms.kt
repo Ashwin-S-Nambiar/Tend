@@ -118,6 +118,7 @@ object Alarms {
         )
 
     /** Re-arms the single alarm and clears notifications for doses that are now logged. */
+    @Synchronized
     fun replan(context: Context) {
         val now = clock()
         val p = prefs(context)

@@ -67,6 +67,8 @@ import co.ashwin.tend.ui.MedRow
 import co.ashwin.tend.ui.Mood
 import co.ashwin.tend.ui.Pip
 import co.ashwin.tend.ui.Sheet
+import co.ashwin.tend.ui.Tick
+import co.ashwin.tend.ui.Tile
 import co.ashwin.tend.ui.TimeSheet
 import co.ashwin.tend.ui.Txt
 import co.ashwin.tend.ui.body
@@ -130,11 +132,11 @@ fun DoseSheet(due: String, onDone: () -> Unit) {
                         act(takeOnTime(Repo.now.data, chosen, slot.label)); close()
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (!gone) SmallAction("Snooze", "10 min", "Snooze for 10 minutes", Modifier.weight(1f)) {
+                        if (!gone) Tile("Snooze", Ic.Snooze, Modifier.weight(1f), "Snooze for 10 minutes") {
                             act(snooze(Repo.now.data, slot.group, 10)); close()
                         }
-                        SmallAction("Log time", null, "Log dose at another time", Modifier.weight(1f)) { late = true }
-                        SmallAction("Skip", null, "Skip", Modifier.weight(1f), enabled = chosen.isNotEmpty()) {
+                        Tile("Log time", Ic.Logtime, Modifier.weight(1f), "Log dose at another time", enabled = chosen.isNotEmpty()) { late = true }
+                        Tile("Skip", Ic.Skip, Modifier.weight(1f), enabled = chosen.isNotEmpty()) {
                             act(skip(Repo.now.data, chosen, slot.label)); close()
                         }
                     }
@@ -180,30 +182,21 @@ fun DoseSheet(due: String, onDone: () -> Unit) {
                             state = if (st.logged) st else null,
                             extra = if (st.logged && log?.at != null && st == co.ashwin.tend.core.DoseState.Taken) "taken ${fmtTime(log.at)}"
                             else med.food?.let { FOOD_TEXT[it] } ?: c?.total?.let { "day ${c.n} of $it" },
-                        )
-                        if (st.logged) {
-                            Btn("Clear", kind = Kind.Soft, small = true, label = "Clear ${med.name}") { act(unlog(Repo.now.data, d)) }
-                        } else {
-                            val on = d.medId !in off
-                            val bg by animateColorAsState(if (on) p.pipDeep else p.milk, tween(150), label = "box")
-                            Box(
-                                Modifier
-                                    .size(48.dp, 56.dp)
-                                    .tap(role = Role.Checkbox) {
-                                        Feels.haptic(Haptic.Tick)
-                                        off = if (on) off + d.medId else off - d.medId
-                                    }
-                                    .semantics { toggleableState = ToggleableState(on); contentDescription = "Include ${med.name}" }
-                                    .background(p.milk, RoundedCornerShape(20.dp)),
-                                contentAlignment = Alignment.Center,
-                            ) {
+                            trailing = if (st.logged) null else ({
+                                val on = d.medId !in off
                                 Box(
-                                    Modifier.size(28.dp).background(bg, CircleShape)
-                                        .then(if (on) Modifier else Modifier.border(2.dp, p.lineStrong, CircleShape)),
+                                    Modifier
+                                        .size(48.dp, 44.dp)
+                                        .tap(role = Role.Checkbox) {
+                                            Feels.haptic(Haptic.Tick)
+                                            off = if (on) off + d.medId else off - d.medId
+                                        }
+                                        .semantics { toggleableState = ToggleableState(on); contentDescription = "Include ${med.name}" },
                                     contentAlignment = Alignment.Center,
-                                ) { if (on) Icon(Ic.Check, p.onPip, size = 18.dp, stroke = 2.6f) }
-                            }
-                        }
+                                ) { Tick(on = on, size = 28.dp, wait = 0) }
+                            }),
+                        )
+                        if (st.logged) Btn("Clear", kind = Kind.Soft, small = true, label = "Clear ${med.name}") { act(unlog(Repo.now.data, d)) }
                     }
                 }
             }
@@ -248,22 +241,3 @@ private fun Head(slot: Slot) {
         }
     }
 }
-
-@Composable
-private fun SmallAction(title: String, sub: String?, label: String, modifier: Modifier, enabled: Boolean = true, onClick: () -> Unit) {
-    val p = LocalPalette.current
-    Column(
-        modifier
-            .heightIn(min = 56.dp)
-            .tap(enabled, label = label, onClick = onClick)
-            .semantics(mergeDescendants = true) { contentDescription = label }
-            .softShadow(CircleShape).background(p.milk, CircleShape).edge(CircleShape)
-            .padding(horizontal = 6.dp, vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Line(title, display(15, 700, 1.2f, p.ink.copy(alpha = if (enabled) 1f else 0.5f)).copy(textAlign = TextAlign.Center))
-        sub?.let { Line(it, body(12, 500, 1.2f, p.soft)) }
-    }
-}
-

@@ -1,0 +1,6 @@
+HSPLco/ashwin/tend/**;->**(**)**
+Lco/ashwin/tend/**;
+HSPLcom/kyant/backdrop/**;->**(**)**
+Lcom/kyant/backdrop/**;
+HSPLkotlinx/serialization/json/**;->**(**)**
+Lkotlinx/serialization/json/**;

@@ -42,6 +42,7 @@ data class Settings(
     val refillAlerts: Boolean = true,
     val onboarded: Boolean = false,
     val travel: Travel = Travel(),
+    val name: String = "",
 )
 
 @Serializable

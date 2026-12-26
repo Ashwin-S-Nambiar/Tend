@@ -48,12 +48,13 @@ data class Backup(
     val routines: List<Routine> = emptyList(),
     val meds: List<Medicine>,
     val logs: List<DoseLog>,
+    val name: String? = null,
 )
 
 private val pretty = Json(TendJson) { prettyPrint = true; prettyPrintIndent = "  " }
 
-fun exportBackup(meds: List<Medicine>, logs: List<DoseLog>, routines: List<Routine>, now: Instant = clock()): String =
-    pretty.encodeToString(Backup.serializer(), Backup("tend", 1, now.toString(), routines, meds, logs))
+fun exportBackup(meds: List<Medicine>, logs: List<DoseLog>, routines: List<Routine>, name: String = "", now: Instant = clock()): String =
+    pretty.encodeToString(Backup.serializer(), Backup("tend", 1, now.toString(), routines, meds, logs, name.ifEmpty { null }))
 
 class NotABackup : Exception("not a Tend backup")
 

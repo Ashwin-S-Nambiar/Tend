@@ -1,5 +1,21 @@
 package co.ashwin.tend.ui.screens
 
+import co.ashwin.tend.ui.Ruled
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
+import co.ashwin.tend.core.tidyName
 import co.ashwin.tend.ui.GlassMenu
 import co.ashwin.tend.ui.TitleRow
 import co.ashwin.tend.ui.LocalBottom
@@ -154,12 +170,54 @@ private fun Row(icon: Ic, label: String, hint: String?, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(Modifier.size(40.dp).background(p.milk, RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) { Icon(icon, p.ink, size = 20.dp) }
+        Box(Modifier.size(32.dp, 40.dp), contentAlignment = Alignment.Center) { Icon(icon, p.pipInk, size = 24.dp) }
         Column(Modifier.weight(1f)) {
             Line(label, body(16, 600, 1.3f, p.ink))
             hint?.let { Line(it, body(14, 400, 1.35f, p.soft)) }
         }
         Icon(Ic.Next, p.soft, size = 18.dp)
+    }
+}
+
+@Composable
+private fun NameRow() {
+    val p = LocalPalette.current
+    val saved = rememberStored().settings.name
+    val source = remember { MutableInteractionSource() }
+    val focused by source.collectIsFocusedAsState()
+    val focus = LocalFocusManager.current
+    val ask = remember { FocusRequester() }
+    var name by remember(saved) { mutableStateOf(saved) }
+    val latest by rememberUpdatedState(name)
+    val save = { val n = tidyName(latest); if (n != Repo.now.settings.name) Repo.settings { it.copy(name = n) } }
+    LaunchedEffect(focused) { if (!focused) { save(); name = Repo.now.settings.name } }
+    DisposableEffect(Unit) { onDispose { save() } }
+    androidx.compose.foundation.layout.Row(
+        Modifier.fillMaxWidth().heightIn(min = 56.dp).tap(sink = 0.98f, label = "Edit your name") { ask.requestFocus() }.padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(Modifier.size(32.dp, 40.dp), contentAlignment = Alignment.Center) { Icon(Ic.You, p.pipInk, size = 24.dp) }
+        Column(Modifier.weight(1.4f)) {
+            Line("Your name", body(16, 600, 1.3f, p.ink))
+            Line("For the greeting", body(14, 400, 1.35f, p.soft))
+        }
+        BasicTextField(
+            name,
+            { name = it.take(40) },
+            Modifier.weight(1f).focusRequester(ask).semantics { contentDescription = "Your name" },
+            singleLine = true,
+            interactionSource = source,
+            textStyle = body(16, 500, 1.3f, p.pipInk).copy(textAlign = TextAlign.End),
+            cursorBrush = SolidColor(p.pip),
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, autoCorrectEnabled = false, imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
+        ) { field ->
+            Box(Modifier.heightIn(min = 44.dp), contentAlignment = Alignment.CenterEnd) {
+                if (name.isEmpty()) Line("Add", body(16, 500, 1.3f, p.soft).copy(textAlign = TextAlign.End))
+                field()
+            }
+        }
     }
 }
 
@@ -184,7 +242,7 @@ fun YouScreen(top: Dp) {
         uri ?: return@rememberLauncherForActivityResult
         val now = Repo.now
         runCatching {
-            context.contentResolver.openOutputStream(uri)!!.use { it.write(exportBackup(now.meds, now.logs, now.settings.routines).encodeToByteArray()) }
+            context.contentResolver.openOutputStream(uri)!!.use { it.write(exportBackup(now.meds, now.logs, now.settings.routines, now.settings.name).encodeToByteArray()) }
         }.onSuccess { toast("Backup saved") }.onFailure { toast("Couldn't save the backup") }
     }
     val restore = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -197,10 +255,10 @@ fun YouScreen(top: Dp) {
                 st.copy(
                     meds = co.ashwin.tend.core.sortMeds(b.meds),
                     logs = b.logs,
-                    settings = if (b.routines.isNotEmpty()) st.settings.copy(routines = b.routines) else st.settings,
+                    settings = st.settings.copy(routines = b.routines.ifEmpty { st.settings.routines }, name = b.name?.let(::tidyName) ?: st.settings.name),
                 )
             }
-            toast("Backup restored") { Repo.update { it.copy(meds = prev.meds, logs = prev.logs, settings = it.settings.copy(routines = prev.settings.routines)) } }
+            toast("Backup restored") { Repo.update { it.copy(meds = prev.meds, logs = prev.logs, settings = it.settings.copy(routines = prev.settings.routines, name = prev.settings.name)) } }
         } catch (e: NotABackup) {
             toast("That file isn't a Tend backup")
         } catch (e: Exception) {
@@ -215,7 +273,7 @@ fun YouScreen(top: Dp) {
         Column(Modifier.widthIn(max = if (l.split) 1120.dp else 640.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             TitleRow("You")
             val reminders: @Composable () -> Unit = {
-            CardBox(padding = 12.dp) {
+            CardBox(padding = 12.dp) { Ruled {
                 val on = perms.notify && perms.exact
                 androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Pip(if (on) Mood.Done else Mood.Nudge, size = 56.dp)
@@ -251,47 +309,48 @@ fun YouScreen(top: Dp) {
                     { v -> Repo.settings { it.copy(refillAlerts = v) } },
                     "Refill reminders",
                     if (s.settings.refillAlerts) "When a supply runs low" else "Shown on Today only",
-                    Ic.Bell,
+                    Ic.Box,
                 )
-                Row(Ic.Sound, "Sound and vibration", "In Android's settings") { Permissions.notificationSettings(context, Alarms.CH_DOSES) }
-            }
+                Row(Ic.Bell, "Sound and vibration", "In Android's settings") { Permissions.notificationSettings(context, Alarms.CH_DOSES) }
+            } }
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 H2("Your day")
-                CardBox(padding = 12.dp) {
-                    Row(Ic.Routines, "Meal & sleep times", "When you wake, eat, sleep") { Nav.push(Route.MealTimes) }
+                CardBox(padding = 12.dp) { Ruled {
+                    NameRow()
+                    Row(Ic.Meals, "Meal & sleep times", "When you wake, eat, sleep") { Nav.push(Route.MealTimes) }
                     TravelSettings()
-                }
+                } }
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 H2("Look and sound")
-                CardBox(padding = 12.dp) {
+                CardBox(padding = 12.dp) { Ruled {
                     ThemeRow(s.settings.theme)
                     SwitchRow(
                         s.settings.sound, { v -> Repo.settings { it.copy(sound = v) } },
                         "In-app sounds", "A chime when you log",
                         if (s.settings.sound) Ic.Sound else Ic.Mute,
                     )
-                }
+                } }
             }
             }
             val keeping: @Composable () -> Unit = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!l.split) H2("Share and keep")
-                CardBox(padding = 12.dp) {
+                CardBox(padding = 12.dp) { Ruled {
                     Row(Ic.Card, "My medicines card", "A list for your doctor") { card = true }
                     Row(Ic.Calendar, "Add to calendar", "The next 30 days as alerts") { saveIcs.launch("tend.ics") }
                     Row(Ic.Download, "Back up", "Save everything to a file") { saveBackup.launch("tend-${dayKey()}.json") }
                     Row(Ic.Upload, "Restore", "Open a Tend backup") { restore.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }
-                }
+                } }
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 H2("About")
                 CardBox {
                     Txt(
-                        "Everything stays on this phone. Reminders are alarms on the phone itself: no account and no server.",
+                        "Everything stays on this device. Reminders are alarms on the device itself: no account and no server.",
                         body(14, 400, 1.5f, p.soft),
                     )
                     Txt("Tend is not medical advice and doesn't check interactions. Ask your doctor or pharmacist.", body(14, 400, 1.5f, p.soft))
@@ -321,7 +380,7 @@ private fun ThemeRow(theme: Theme) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(Modifier.size(40.dp).background(p.milk, RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) { Icon(Ic.Moon, p.ink, size = 20.dp) }
+        Box(Modifier.size(32.dp, 40.dp), contentAlignment = Alignment.Center) { Icon(Ic.Theme, p.pipInk, size = 24.dp) }
         Column(Modifier.weight(1f)) {
             Line("Theme", body(16, 600, 1.3f, p.ink))
             Line(if (theme == Theme.System) "Follows this device" else if (theme == Theme.Light) "Always light" else "Always night", body(14, 400, 1.35f, p.soft))
@@ -445,7 +504,7 @@ private fun DoctorCard(open: Boolean, onClose: () -> Unit, meds: List<Medicine>)
         onClose = { choose = false },
         title = "Share my medicines",
         actions = listOf(
-            co.ashwin.tend.ui.SheetAction("As text", Ic.Card) { shareText(context, text) },
+            co.ashwin.tend.ui.SheetAction("As text", Ic.Text) { shareText(context, text) },
             co.ashwin.tend.ui.SheetAction("As an image", Ic.Share) { shareImage(context, meds, date) },
         ),
     )

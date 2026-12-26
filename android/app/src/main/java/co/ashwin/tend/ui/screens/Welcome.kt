@@ -1,7 +1,39 @@
 package co.ashwin.tend.ui.screens
 
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.draw.dropShadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.shadow.Shadow
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.toSize
+import co.ashwin.tend.core.tidyName
+import co.ashwin.tend.ui.Palette
+import co.ashwin.tend.core.Scene
+import co.ashwin.tend.ui.Stage
+import co.ashwin.tend.ui.Tick
+import co.ashwin.tend.ui.drawSceneIcon
+import kotlin.math.hypot
 import co.ashwin.tend.ui.fadeFoot
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.exclude
 import co.ashwin.tend.ui.glass
 import co.ashwin.tend.ui.LocalGlass
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
@@ -59,6 +91,8 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -136,71 +170,112 @@ import kotlin.math.sin
 
 private const val LAST = 3
 
-private val SKY = listOf(Color(0xFFFFC845), Color(0xFFFFC98A), Color(0xFFFFCDB6), Color(0xFFE6D0EE), Color(0xFFC3E4F9), Color(0xFF5C7FB8), Color(0xFF182544))
-private val HILL = listOf(Color(0xFFF2B22E), Color(0xFFFBAE62), Color(0xFFFFAF8D), Color(0xFFCDB0E0), Color(0xFF9DD2F4), Color(0xFF3F5E9C), Color(0xFF22335C))
-private val ORB = listOf(Color(0xFFFFE9A6), Color(0xFFFFB56E), Color(0xFFFF8B5E), Color(0xFFC99BE0), Color(0xFF7CC4F0), Color(0xFF6FA6DE), Color(0xFF6FA6DE))
+private val SKY = listOf(Color(0xFFFFC845), Color(0xFFFFCDB6), Color(0xFFC3E4F9), Color(0xFF182544))
+private val HILL = listOf(Color(0xFFF2B22E), Color(0xFFFFAF8D), Color(0xFF9DD2F4), Color(0xFF22335C))
+private val ORB = listOf(Color(0xFFFFE9A6), Color(0xFFFF8B5E), Color(0xFF7CC4F0), Color(0xFFFFE38A))
+private val ARC = listOf(0.24f, 0.53f, 0.82f, 0.18f)
 private val STARS = listOf(
     Triple(0.08f, 0.2f, 1.6f), Triple(0.2f, 0.5f, 1.1f), Triple(0.33f, 0.12f, 1.3f), Triple(0.47f, 0.34f, 1f), Triple(0.6f, 0.08f, 1.4f),
     Triple(0.68f, 0.44f, 1.1f), Triple(0.8f, 0.2f, 1.6f), Triple(0.92f, 0.52f, 1f), Triple(0.14f, 0.74f, 1f), Triple(0.88f, 0.76f, 1.2f),
 )
 
-private fun List<Color>.at(pos: Float): Color {
-    val x = pos * 2
-    val i = floor(x).toInt().coerceIn(0, size - 2)
-    return lerp(this[i], this[i + 1], (x - i).coerceIn(0f, 1f))
-}
-
-object WelcomeStage {
-    var pip by mutableStateOf<Rect?>(null)
-}
-
-private fun DrawScope.sky(pos: Float, ground: Float, reach: Float) {
+private fun DrawScope.scene(k: Int, push: Float, ground: Float, reach: Float) {
     val w = size.width
-    val at = pos.coerceIn(0f, LAST.toFloat())
-    drawRect(SKY.at(at))
-    val night = (at - 2f).coerceIn(0f, 1f)
-    if (night > 0f) for ((x, y, r) in STARS) drawCircle(Light.star, r * density, Offset(x * w, y * ground), alpha = night)
-
-    val rx = minOf(reach * 0.36f, 260 * density)
-    val r = minOf(reach * 0.17f, ground * 0.2f, 92 * density)
-    val ry = ground * 0.74f
-    fun arc(t: Float) = Offset(reach / 2 - cos(PI.toFloat() * t) * rx, ground - sin(PI.toFloat() * t) * ry)
-    val t = if (at <= 2f) 0.24f + at * 0.29f else 0.82f + (at - 2f) * 0.4f
-    val c = arc(t)
-    if (c.y < ground + r) drawCircle(ORB.at(at), r, c)
-    if (night > 0f) {
-        val m = arc(-0.12f + 0.4f * night)
+    drawRect(SKY[k])
+    val r = orbSize(ground, reach)
+    val c = orbAt(k, push, ground, reach)
+    if (k == LAST) {
+        for ((x, y, s) in STARS) drawCircle(ORB[k], s * density, Offset(x * w, y * ground))
         val d = r * 0.62f
-        val moon = Path().apply { addOval(Rect(m, d)) }
-        val bite = Path().apply { addOval(Rect(m + Offset(d * 0.55f, -d * 0.25f), d * 0.9f)) }
-        drawPath(Path.combine(PathOperation.Difference, moon, bite), Light.star)
-    }
-
+        val moon = Path().apply { addOval(Rect(c, d)) }
+        val bite = Path().apply { addOval(Rect(c + Offset(-d * 0.6f, -d * 0.24f), d * 0.92f)) }
+        drawPath(Path.combine(PathOperation.Difference, moon, bite), ORB[k])
+    } else drawCircle(ORB[k], r, c)
     val far = Path().apply {
         moveTo(0f, ground + 6 * density)
         quadraticTo(w * 0.24f, ground - 52 * density, w * 0.56f, ground - 6 * density)
         quadraticTo(w * 0.8f, ground + 22 * density, w, ground - 30 * density)
         lineTo(w, size.height); lineTo(0f, size.height); close()
     }
-    drawPath(far, HILL.at(at), alpha = 0.55f)
+    drawPath(far, HILL[k], alpha = 0.55f)
     val near = Path().apply {
         moveTo(0f, ground - 18 * density)
         quadraticTo(w * 0.3f, ground + 26 * density, w * 0.62f, ground - 8 * density)
         quadraticTo(w * 0.84f, ground - 30 * density, w, ground + 4 * density)
         lineTo(w, size.height); lineTo(0f, size.height); close()
     }
-    drawPath(near, HILL.at(at))
+    drawPath(near, HILL[k])
+}
+
+private fun DrawScope.orbSize(ground: Float, reach: Float) = minOf(reach * 0.17f, ground * 0.2f, 92 * density)
+
+private fun DrawScope.orbAt(k: Int, push: Float, ground: Float, reach: Float): Offset {
+    val t = PI.toFloat() * (ARC[k] + push)
+    return Offset(reach / 2 - cos(t) * minOf(reach * 0.36f, 260 * density), ground - sin(t) * ground * 0.74f)
+}
+
+private fun DrawScope.sky(pos: Float, ground: Float, reach: Float) {
+    val at = pos.coerceIn(0f, LAST.toFloat())
+    val i = at.toInt().coerceAtMost(LAST - 1)
+    val f = at - i
+    scene(i, f * 0.1f, ground, reach)
+    if (f < 0.001f) return
+    val c = orbAt(i, f * 0.1f, ground, reach)
+    val r = orbSize(ground, reach)
+    val open = f * f * (3 - 2 * f)
+    val far = hypot(maxOf(c.x, size.width - c.x), maxOf(c.y, size.height - c.y))
+    val edge = r + (far - r) * open
+    drawCircle(ORB[i], edge + 34 * density * sin(PI.toFloat() * open), c, alpha = 0.75f)
+    clipPath(Path().apply { addOval(Rect(c, edge)) }) { scene(i + 1, -0.12f * (1 - open), ground, reach) }
 }
 
 @Composable
-private fun Rise(i: Int, content: @Composable () -> Unit) {
+private fun Track(pos: () -> Float, modifier: Modifier = Modifier) {
+    val p = LocalPalette.current
+    val tones = listOf(p.sun, p.noon, p.dusk)
+    val marks = if (p.dark) p else p.copy(star = Color(0xFF5C7FB8))
+    BoxWithConstraints(modifier.fillMaxWidth().height(46.dp)) {
+        val bead = 34.dp
+        val step = (maxWidth - bead - 16.dp) / LAST
+        Canvas(Modifier.fillMaxSize()) {
+            val mid = size.height / 2
+            val h = 4.dp.toPx()
+            repeat(LAST) { i ->
+                val a = (25.dp + step * i + 21.dp).toPx()
+                val b = (25.dp + step * (i + 1) - 21.dp).toPx()
+                drawRoundRect(p.line, Offset(a, mid - h / 2), Size(b - a, h), CornerRadius(h / 2))
+                val done = (pos() - i).coerceIn(0f, 1f)
+                if (done > 0f) drawRoundRect(tones[i], Offset(a, mid - h / 2), Size((b - a) * done, h), CornerRadius(h / 2))
+            }
+        }
+        Box(
+            Modifier.align(Alignment.CenterStart).graphicsLayer { translationX = (8.dp + step * pos().coerceIn(0f, LAST.toFloat())).toPx() }.size(bead)
+                .dropShadow(CircleShape, Shadow(10.dp, color = Color.Black.copy(alpha = if (p.dark) 0.4f else 0.14f), offset = DpOffset(0.dp, 2.dp)))
+                .background(if (p.dark) p.night2 else Color.White, CircleShape),
+        )
+        Canvas(Modifier.fillMaxSize()) {
+            Scene.entries.forEachIndexed { i, s ->
+                val near = (1f - abs(pos() - i)).coerceAtLeast(0f)
+                val side = (17 + 5 * near).dp.toPx()
+                translate((25.dp + step * i).toPx() - side / 2, size.height / 2 - side / 2) {
+                    drawSceneIcon(s, if (pos() > i - 0.5f) marks else marks.faint(), side / 26f)
+                }
+            }
+        }
+    }
+}
+
+private fun Palette.faint() = copy(sun = sun.copy(alpha = 0.4f), noon = noon.copy(alpha = 0.4f), dusk = dusk.copy(alpha = 0.4f), star = star.copy(alpha = 0.4f))
+
+@Composable
+private fun Rise(i: Int, from: Dp = 0.dp, content: @Composable () -> Unit) {
     val reduced = LocalReducedMotion.current
     val v = remember { Animatable(if (reduced) 1f else 0f) }
     LaunchedEffect(Unit) {
-        delay(70L + i * 45L)
-        v.animateTo(1f, tween(380, easing = EaseOut))
+        delay(60L + i * 35L)
+        v.animateTo(1f, spring(1f, 190f))
     }
-    Box(Modifier.fillMaxWidth().graphicsLayer { alpha = v.value; translationY = (1 - v.value) * 18.dp.toPx() }) { content() }
+    Box(Modifier.fillMaxWidth().graphicsLayer { alpha = v.value; translationX = (1 - v.value) * from.toPx() }) { content() }
 }
 
 @Composable
@@ -222,6 +297,18 @@ fun WelcomeScreen(finish: () -> Unit) {
     var width by remember { mutableIntStateOf(1) }
     var ground by remember { mutableFloatStateOf(0f) }
     var tried by remember { mutableStateOf(false) }
+    var way by remember { mutableIntStateOf(1) }
+    var name by remember { mutableStateOf(s.settings.name) }
+    var typing by remember { mutableStateOf(false) }
+    val scale = LocalDensity.current
+    val ime = WindowInsets.ime
+    val keyboard by remember(ime, scale) { derivedStateOf { ime.getBottom(scale) > 0 } }
+    val alone = keyboard && l.mode == Mode.Land
+    val focus = LocalFocusManager.current
+    fun keep() {
+        name = tidyName(name)
+        if (name != Repo.now.settings.name) Repo.settings { it.copy(name = name) }
+    }
     val perms = rememberPermissions()
     val askNotify = notificationLauncher()
     val ready = perms.notify && perms.exact
@@ -230,8 +317,9 @@ fun WelcomeScreen(finish: () -> Unit) {
         val n = to.coerceIn(0, LAST)
         if (n != step && sound) { Feels.haptic(Haptic.Tick); Feels.sound(Sound.Whoosh) }
         val moved = n != step
+        if (moved) { way = if (n > step) 1 else -1; focus.clearFocus(); keep() }
         step = n
-        scope.launch { if (reduced) pos.snapTo(n.toFloat()) else pos.animateTo(n.toFloat(), spring(1f, 90f)) }
+        scope.launch { if (reduced) pos.snapTo(n.toFloat()) else pos.animateTo(n.toFloat(), spring(1f, 72f)) }
         scope.launch { pull.animateTo(0f, spring(1f, 500f)) }
         if (moved && !reduced) scope.launch {
             squash.animateTo(0.92f, tween(70))
@@ -245,7 +333,14 @@ fun WelcomeScreen(finish: () -> Unit) {
         if (uri == null) return@rememberLauncherForActivityResult
         runCatching {
             val b = readBackup(context.contentResolver.openInputStream(uri)!!.use { it.readBytes().decodeToString() })
-            Repo.update { st -> st.copy(meds = sortMeds(b.meds), logs = b.logs, settings = if (b.routines.isNotEmpty()) st.settings.copy(routines = b.routines) else st.settings) }
+            Repo.update { st ->
+                st.copy(
+                    meds = sortMeds(b.meds),
+                    logs = b.logs,
+                    settings = st.settings.copy(routines = b.routines.ifEmpty { st.settings.routines }, name = b.name?.let(::tidyName) ?: st.settings.name),
+                )
+            }
+            name = Repo.now.settings.name
         }.onSuccess { toast("Backup restored"); go(2) }.onFailure { toast("That file isn't a Tend backup") }
     }
 
@@ -261,7 +356,7 @@ fun WelcomeScreen(finish: () -> Unit) {
     }
 
     val mood = when {
-        step == 0 -> Mood.Hello
+        step == 0 -> if (typing) Mood.Adding else if (name.isBlank() && Stage.landed) Mood.Hello else Mood.Done
         step == 1 -> Mood.Idle
         step == 2 -> if (s.meds.isEmpty()) Mood.Adding else Mood.Done
         tried -> Mood.Taken
@@ -272,13 +367,14 @@ fun WelcomeScreen(finish: () -> Unit) {
     val stage: @Composable (Modifier) -> Unit = { m ->
         BoxWithConstraints(m, contentAlignment = Alignment.BottomCenter) {
             val room = maxHeight
-            val pip = (room * 0.86f).coerceIn(64.dp, if (step == LAST && room > 230.dp) 132.dp else 200.dp)
+            val pip = (room * 0.86f).coerceIn(64.dp, if (step == LAST && room > 230.dp) 150.dp else 240.dp)
             val size by animateDpAsState(pip, if (reduced) snap() else spring(0.8f, 260f), label = "pip")
             Pip(
                 mood,
                 Modifier
-                    .onGloballyPositioned { WelcomeStage.pip = it.boundsInRoot() }
+                    .onGloballyPositioned { Stage.welcome = Rect(it.positionInRoot(), it.size.toSize()) }
                     .graphicsLayer {
+                        alpha = if (Stage.landed || reduced) 1f else 0f
                         translationY = hop.value * density
                         scaleX = 2f - squash.value
                         scaleY = squash.value
@@ -287,6 +383,7 @@ fun WelcomeScreen(finish: () -> Unit) {
                     },
                 size = size,
                 poke = true,
+                palette = Light,
             )
             if (room > 230.dp && l.mode != Mode.Land) AnimatedVisibility(
                 step == LAST,
@@ -307,7 +404,7 @@ fun WelcomeScreen(finish: () -> Unit) {
             transitionSpec = {
                 val dir = if (targetState > initialState) 1 else -1
                 (if (reduced) fadeIn(tween(160)) togetherWith fadeOut(tween(160))
-                else fadeIn(tween(200, 60)) togetherWith (slideOutHorizontally(tween(200, easing = Drawer)) { -it / 5 * dir } + fadeOut(tween(130))))
+                else EnterTransition.None togetherWith (slideOutHorizontally(tween(200, easing = Drawer)) { -it / 5 * dir } + fadeOut(tween(130))))
                     .using(SizeTransform(clip = false) { _, _ -> if (reduced) snap() else spring(1f, 320f) })
             },
             contentAlignment = Alignment.TopStart,
@@ -316,32 +413,39 @@ fun WelcomeScreen(finish: () -> Unit) {
             CompositionLocalProvider(LocalPalette provides if (st == LAST) Dark else Light) {
                 val p = LocalPalette.current
                 Column(
-                    Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp).padding(bottom = 12.dp),
+                    Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(top = if (alone) 28.dp else 0.dp, bottom = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Rise(0) {
+                    val from = 44.dp * way
+                    if (!alone) Rise(0, from) {
                         Line(
-                            listOf("Hi, I’m Pip", "When do you eat?", "What do you take?", if (ready) "You’re all set" else "Want a nudge?")[st],
+                            listOf("Hi, I’m Pip", "When do you eat?", "What do you take?", if (ready) (if (s.settings.name.isEmpty()) "You’re all set" else "All set, ${s.settings.name}") else "Want a nudge?")[st],
                             display(if (l.narrow) 28 else 32, 800, 1.1f, p.ink),
                             Modifier.semantics { heading() },
                         )
                     }
-                    Rise(1) {
+                    if (!alone) Rise(1, from) {
                         Txt(
                             listOf(
-                                "I’ll help you take your medicines on time. Everything stays on this phone.",
-                                "Doses can follow your meals and sleep. Move these to match your day.",
+                                "I’ll help you take your medicines on time. What should I call you?",
+                                "Doses can follow your meals and sleep. Set your usual times.",
                                 if (s.meds.isEmpty()) "Tablets, insulin, creams and more. Add one now or later." else "Add as many as you need. You can change them later.",
-                                if (ready) "I’ll ring at each time, and once more if you miss it." else "I’ll ring at each time. Tap Taken up there to try it.",
+                                if (ready) "I’ll ring at each time, and again if you miss it." else "I’ll ring at each time. Tap Taken up there to try it.",
                             )[st],
                             body(16, 400, 1.45f, p.soft).copy(lineBreak = LineBreak.Paragraph),
                         )
                     }
                     when (st) {
-                        1 -> MealRows()
+                        0 -> Rise(2, from) {
+                            NameField(name, { name = it }) { on ->
+                                typing = on
+                                if (!on) keep()
+                            }
+                        }
+                        1 -> MealRows(from)
                         2 -> {
                             s.meds.forEachIndexed { i, m ->
-                                Rise(2 + i) {
+                                Rise(2 + i, from) {
                                     Row(
                                         Modifier.fillMaxWidth().tap(sink = 0.98f, label = "Edit ${m.name}") { editor = m.id; editing = true }
                                             .background(p.milk, RoundedCornerShape(18.dp)).padding(10.dp),
@@ -357,7 +461,7 @@ fun WelcomeScreen(finish: () -> Unit) {
                                     }
                                 }
                             }
-                            Rise(2 + s.meds.size) {
+                            Rise(2 + s.meds.size, from) {
                                 Btn(
                                     if (s.meds.isEmpty()) "Add a medicine" else "Add another",
                                     Modifier.fillMaxWidth(),
@@ -367,13 +471,13 @@ fun WelcomeScreen(finish: () -> Unit) {
                             }
                         }
                         LAST -> {
-                            Rise(2) {
+                            Rise(2, from) {
                                 Permission(Ic.Bell, "Notifications", if (perms.notify) "Allowed" else "To reach you", perms.notify) { askNotify() }
                             }
-                            Rise(3) {
+                            Rise(3, from) {
                                 Permission(Ic.Alarm, "Exact alarms", if (perms.exact) "Allowed" else "To ring on time", perms.exact) { Permissions.exactAlarmSettings(context) }
                             }
-                            if (Permissions.needsAutostart) Rise(4) {
+                            if (Permissions.needsAutostart) Rise(4, from) {
                                 Permission(Ic.Phone, "Run in the background", if (perms.battery) "Allowed" else "Needed on this phone", perms.battery) { Permissions.backgroundSettings(context) }
                             }
                         }
@@ -390,16 +494,15 @@ fun WelcomeScreen(finish: () -> Unit) {
             val next: @Composable (Modifier) -> Unit = { m ->
                 Btn(
                     when {
-                        step == 0 -> "Let’s set up"
+                        step == 0 -> if (typing) "Done" else "Let’s set up"
                         step == 1 -> "That’s my day"
                         step == 2 -> if (s.meds.isEmpty()) "Add later" else "Continue"
                         perms.notify -> "Open Tend"
                         else -> "Turn on reminders"
                     },
                     m,
-                    trailing = if (step < LAST) Ic.Next else null,
                 ) {
-                    if (step < LAST) go(step + 1) else if (perms.notify) finish() else askNotify()
+                    if (typing) focus.clearFocus() else if (step < LAST) go(step + 1) else if (perms.notify) finish() else askNotify()
                 }
             }
             val other: @Composable (Modifier) -> Unit = { m ->
@@ -412,39 +515,30 @@ fun WelcomeScreen(finish: () -> Unit) {
                         }
                     },
                     contentAlignment = Alignment.Center,
-                ) { Line(when { step == 0 -> "I have a backup"; step == LAST && !perms.notify -> "Not now"; else -> "Back" }, display(15, 700, 1.2f, p.soft)) }
+                ) { Line(when { step == 0 -> "I have a backup"; step == LAST && !perms.notify -> "Not now"; else -> "Back" }, display(17, 600, 1.2f, p.soft)) }
             }
-            val pad = Modifier.fillMaxWidth().padding(horizontal = 22.dp).padding(top = 4.dp, bottom = 10.dp)
+            val pad = Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 4.dp, bottom = 10.dp)
             if (l.mode == Mode.Land || !l.phone) Row(pad, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 other(Modifier.weight(1f))
                 next(Modifier.weight(2f))
             } else Column(pad, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 next(Modifier.fillMaxWidth())
-                other(Modifier.fillMaxWidth())
+                if (!typing) other(Modifier.fillMaxWidth())
             }
         }
     }
 
     val progress: @Composable () -> Unit = {
-        val p = if (step == LAST) Dark else Light
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 22.dp).padding(top = 18.dp, bottom = 16.dp)
-                .semantics(mergeDescendants = true) { contentDescription = "Step ${step + 1} of ${LAST + 1}"; liveRegion = LiveRegionMode.Polite },
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            repeat(LAST + 1) { i ->
-                Box(Modifier.weight(1f).height(4.dp).background(p.line, CircleShape)) {
-                    Box(
-                        Modifier.fillMaxSize().graphicsLayer {
-                            scaleX = (pos.value - i + 1f).coerceIn(0f, 1f)
-                            transformOrigin = TransformOrigin(0f, 0.5f)
-                        }.background(p.pip, CircleShape),
-                    )
-                }
-            }
+        CompositionLocalProvider(LocalPalette provides if (step == LAST) Dark else Light) {
+            Track(
+                { pos.value },
+                Modifier.padding(horizontal = 14.dp).padding(top = 12.dp, bottom = 8.dp)
+                    .semantics(mergeDescendants = true) { contentDescription = "Step ${step + 1} of ${LAST + 1}"; liveRegion = LiveRegionMode.Polite },
+            )
         }
     }
 
+    val rise by animateFloatAsState(if (Stage.landed || reduced) 1f else 0f, spring(0.88f, 158f), label = "rise")
     val sky = rememberLayerBackdrop()
     val shape = RoundedCornerShape(38.dp)
     val card = Modifier.glass(shape, blur = 22.dp, bend = 24.dp, shade = 0.16f) { lerp(Light.card, Dark.card, (pos.value - 2f).coerceIn(0f, 1f)).copy(alpha = 0.84f) }.clip(shape)
@@ -461,28 +555,29 @@ fun WelcomeScreen(finish: () -> Unit) {
         val sides = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
         val topInset = WindowInsets.safeDrawing.only(WindowInsetsSides.Top)
         val bottomInset = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)
-        val nav = bottomInset.asPaddingValues().calculateBottomPadding()
+        val nav = WindowInsets.systemBars.exclude(WindowInsets.ime).asPaddingValues().calculateBottomPadding()
         if (l.mode == Mode.Land) Row(Modifier.fillMaxSize()) {
             stage(Modifier.weight(0.4f).fillMaxHeight().windowInsetsPadding(sides.only(WindowInsetsSides.Left)).padding(bottom = 36.dp).onGloballyPositioned { ground = it.boundsInRoot().bottom })
             Column(
                 Modifier.weight(0.6f).fillMaxHeight().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Right + WindowInsetsSides.Vertical)).padding(8.dp).then(card),
             ) {
-                progress()
+                if (!alone) progress()
                 steps(Modifier.weight(1f).fillMaxWidth())
-                controls()
+                if (!alone) controls()
             }
-        } else Column(Modifier.fillMaxSize().windowInsetsPadding(sides), horizontalAlignment = Alignment.CenterHorizontally) {
-            stage(Modifier.fillMaxWidth().weight(1f).windowInsetsPadding(topInset).heightIn(min = 110.dp))
+        } else Column(Modifier.fillMaxSize().windowInsetsPadding(sides).imePadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+            stage(Modifier.fillMaxWidth().weight(1f).windowInsetsPadding(topInset).heightIn(min = 84.dp))
             Spacer(Modifier.height(10.dp))
             Column(
                 Modifier
                     .then(if (l.phone) Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(bottom = if (nav > 32.dp) nav + 8.dp else 8.dp) else Modifier.windowInsetsPadding(bottomInset).padding(bottom = 32.dp).widthIn(max = 520.dp).fillMaxWidth())
-                    .heightIn(max = (l.heightDp - if (l.heightDp < 640) 128 else 190).dp)
+                    .heightIn(max = (l.heightDp - if (l.heightDp < 700) 116 else 190).dp)
                     .onGloballyPositioned { ground = it.positionInRoot().y }
+                    .graphicsLayer { translationY = (1f - rise) * 90.dp.toPx(); alpha = rise.coerceIn(0f, 1f) }
                     .then(card)
                     .padding(bottom = 6.dp),
             ) {
-                progress()
+                if (!keyboard || l.heightDp >= 700) progress() else Spacer(Modifier.height(18.dp))
                 steps(Modifier.weight(1f, fill = false).fillMaxWidth())
                 controls()
             }
@@ -492,13 +587,13 @@ fun WelcomeScreen(finish: () -> Unit) {
 }
 
 @Composable
-private fun MealRows() {
+private fun MealRows(from: Dp) {
     val p = LocalPalette.current
     val s = rememberStored()
     val routines = s.settings.routines
     ROUTINE_ORDER.forEachIndexed { i, r ->
         val routine = routines.find { it.id == r } ?: co.ashwin.tend.core.DEFAULT_ROUTINES.first { it.id == r }
-        Rise(2 + i) {
+        Rise(2 + i, from) {
             Row(
                 Modifier.fillMaxWidth().background(p.milk, RoundedCornerShape(16.dp)).padding(start = 12.dp, end = 5.dp, top = 5.dp, bottom = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -542,7 +637,7 @@ private fun Preview(done: Boolean, onTaken: () -> Unit) {
         }
         AnimatedContent(done, transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(120)) }, label = "try") { d ->
             if (d) Row(Modifier.heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Ic.Check, Dark.pipInk, size = 20.dp, stroke = 2.6f)
+                Tick(size = 24.dp)
                 Line("Just like that", body(15, 600, 1.3f, Dark.pipInk))
             } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Btn("Taken", Modifier.weight(1f), small = true, background = Dark.pipWash, foreground = Dark.pipInk, label = "Try Taken") { onTaken() }
@@ -555,19 +650,52 @@ private fun Preview(done: Boolean, onTaken: () -> Unit) {
 @Composable
 private fun Permission(icon: Ic, title: String, hint: String, done: Boolean, onClick: () -> Unit) {
     val p = LocalPalette.current
-    val tile by animateColorAsState(if (done) p.pip else p.card, tween(240), label = "perm")
+    val tile by animateColorAsState(if (done) Color.Transparent else p.card, tween(240), label = "perm")
     Row(
         Modifier.fillMaxWidth().background(p.milk, RoundedCornerShape(18.dp)).padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(Modifier.size(40.dp).background(tile, RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) {
-            Icon(if (done) Ic.Check else icon, if (done) p.onPip else p.ink, size = 20.dp)
+        Box(Modifier.size(42.dp).background(tile, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
+            if (done) Tick(size = 30.dp) else Icon(icon, p.pipInk, size = 24.dp)
         }
         Column(Modifier.weight(1f)) {
             Line(title, body(16, 700, 1.25f, p.ink))
             Line(hint, body(13, 400, 1.35f, p.soft))
         }
-        if (!done) Btn("Allow", small = true, background = p.card, foreground = p.ink, label = "Allow $title") { onClick() }
+        if (!done) Btn("Allow", small = true, background = p.card, label = "Allow $title") { onClick() }
+    }
+}
+
+@Composable
+private fun NameField(value: String, onChange: (String) -> Unit, onFocus: (Boolean) -> Unit) {
+    val p = LocalPalette.current
+    val source = remember { MutableInteractionSource() }
+    val focused by source.collectIsFocusedAsState()
+    val focus = LocalFocusManager.current
+    LaunchedEffect(focused) { onFocus(focused) }
+    val ring by animateColorAsState(if (focused) p.pip else p.pip.copy(alpha = 0f), tween(160), label = "ring")
+    BasicTextField(
+        value,
+        { onChange(it.take(40)) },
+        Modifier.fillMaxWidth().semantics { contentDescription = "Your name" },
+        singleLine = true,
+        interactionSource = source,
+        textStyle = body(18, 500, 1.3f, p.ink),
+        cursorBrush = SolidColor(p.pip),
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, autoCorrectEnabled = false, imeAction = ImeAction.Done),
+        keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }),
+    ) { field ->
+        Row(
+            Modifier.heightIn(min = 56.dp).background(p.milk, RoundedCornerShape(20.dp)).border(2.dp, ring, RoundedCornerShape(20.dp)).padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(Ic.You, p.pipInk, size = 24.dp)
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                if (value.isEmpty()) Line("Your name, if you like", body(18, 500, 1.3f, p.soft))
+                field()
+            }
+        }
     }
 }

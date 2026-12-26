@@ -1,5 +1,7 @@
 package co.ashwin.tend.ui
 
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.layout.Layout
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -102,6 +104,7 @@ fun Modifier.tap(
     label: String? = null,
     onLongClick: (() -> Unit)? = null,
     sink: Float = 0.96f,
+    round: Dp? = null,
     onClick: () -> Unit,
 ): Modifier = composed {
     val source = remember { MutableInteractionSource() }
@@ -120,7 +123,7 @@ fun Modifier.tap(
     this
         .onGloballyPositioned { spot[0] = it }
         .graphicsLayer { scaleX = scale; scaleY = scale; alpha = dim }
-        .then(if (focused) Modifier.border(2.dp, p.pipInk, CircleShape) else Modifier)
+        .then(if (focused) Modifier.border(2.dp, p.pipInk, round?.let { RoundedCornerShape(it) } ?: CircleShape) else Modifier)
         .combinedClickable(
             interactionSource = source,
             indication = null,
@@ -152,14 +155,14 @@ fun Btn(
     val p = LocalPalette.current
     val bg = background ?: when (kind) {
         Kind.Primary -> p.pipDeep
-        Kind.Soft -> p.milk
+        Kind.Soft -> p.pipWash
         Kind.Ghost -> p.card
     }
-    val fg = foreground ?: if (kind == Kind.Primary) p.onPip else p.ink
+    val fg = foreground ?: if (kind == Kind.Primary) p.onPip else p.pipInk
     val shape = CircleShape
     Row(
         modifier
-            .heightIn(min = if (small) 44.dp else 52.dp)
+            .heightIn(min = if (small) 44.dp else 54.dp)
             .alpha(if (enabled) 1f else 0.5f)
             .tap(enabled, label = label, onLongClick = onLongClick, onClick = onClick)
             .then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier)
@@ -167,12 +170,32 @@ fun Btn(
             .background(bg, shape)
             .then(if (kind == Kind.Primary) Modifier.sheen(shape) else Modifier.edge(shape))
             .padding(horizontal = if (small) 16.dp else 20.dp, vertical = if (small) 8.dp else 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        horizontalArrangement = Arrangement.spacedBy(9.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        icon?.let { Icon(it, fg, size = 20.dp) }
+        if (icon == Ic.Check && kind == Kind.Primary) ButtonTick(p.onPip, p.pipDeep) else icon?.let { Icon(it, fg, size = 21.dp) }
         Line(text, display(if (small) 15 else 17, 700, 1.2f, fg).copy(textAlign = TextAlign.Center), Modifier.weight(1f, fill = false))
         trailing?.let { Icon(it, fg, size = 18.dp) }
+    }
+}
+
+@Composable
+fun Tile(title: String, icon: Ic, modifier: Modifier = Modifier, label: String = title, enabled: Boolean = true, onClick: () -> Unit) {
+    val p = LocalPalette.current
+    val shape = RoundedCornerShape(24.dp)
+    Column(
+        modifier
+            .heightIn(min = 66.dp)
+            .alpha(if (enabled) 1f else 0.45f)
+            .tap(enabled, label = label, round = 24.dp, onClick = onClick)
+            .semantics(mergeDescendants = true) { contentDescription = label }
+            .softShadow(shape).background(if (p.dark) Color(0x1FFFFFFF) else p.card, shape).edge(shape)
+            .padding(horizontal = 6.dp, vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
+    ) {
+        Icon(icon, p.pipInk, size = 24.dp)
+        Line(title, display(14, 600, 1.2f, p.ink).copy(textAlign = TextAlign.Center))
     }
 }
 
@@ -182,7 +205,7 @@ fun IconBtn(
     label: String,
     modifier: Modifier = Modifier,
     tone: Color? = LocalPalette.current.card,
-    tint: Color = LocalPalette.current.ink,
+    tint: Color = if (icon == Ic.Back) LocalPalette.current.ink else LocalPalette.current.pipInk,
     size: Dp = 46.dp,
     onClick: () -> Unit,
 ) {
@@ -216,6 +239,30 @@ fun CardBox(modifier: Modifier = Modifier, padding: Dp = 16.dp, radius: Dp = 26.
 }
 
 @Composable
+fun Ruled(modifier: Modifier = Modifier, gap: Dp = 9.dp, inset: Dp = 48.dp, content: @Composable () -> Unit) {
+    val line = LocalPalette.current.line
+    val marks = remember { mutableStateOf(emptyList<Int>()) }
+    Layout(
+        content,
+        modifier.fillMaxWidth().drawBehind {
+            marks.value.forEach { drawRect(line, Offset(inset.toPx(), it.toFloat()), Size(size.width - inset.toPx() - 4.dp.toPx(), 1.dp.toPx())) }
+        },
+    ) { parts, c ->
+        val each = parts.map { it.measure(c.copy(minHeight = 0)) }
+        val space = gap.roundToPx()
+        var y = 0
+        val at = mutableListOf<Int>()
+        val tops = each.map { m ->
+            if (m.height == 0) return@map 0
+            if (y > 0) { at += y + space / 2; y += space }
+            y.also { y += m.height }
+        }
+        marks.value = at
+        layout(c.maxWidth, y) { each.forEachIndexed { i, m -> m.place(0, tops[i]) } }
+    }
+}
+
+@Composable
 fun H2(text: String, modifier: Modifier = Modifier) {
     Line(text, display(16, 700, 1.25f, LocalPalette.current.soft), modifier.padding(horizontal = 4.dp).semantics { heading() })
 }
@@ -244,9 +291,7 @@ fun SwitchRow(on: Boolean, onChange: (Boolean) -> Unit, label: String, hint: Str
         verticalAlignment = Alignment.CenterVertically,
     ) {
         icon?.let {
-            Box(Modifier.size(40.dp).background(p.milk, RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) {
-                Icon(it, p.ink, size = 20.dp)
-            }
+            Box(Modifier.size(32.dp, 40.dp), contentAlignment = Alignment.Center) { Icon(it, p.pipInk, size = 24.dp) }
         }
         Column(Modifier.weight(1f)) {
             Line(label, body(16, 600, 1.3f, p.ink))

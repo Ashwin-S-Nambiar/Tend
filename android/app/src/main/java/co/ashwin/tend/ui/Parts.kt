@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -154,6 +155,7 @@ fun MedRow(
     state: DoseState? = null,
     extra: String? = null,
     milk: Boolean = false,
+    flat: Boolean = false,
     withFood: Boolean = true,
     index: Int = 0,
     trailing: (@Composable RowScope.() -> Unit)? = null,
@@ -167,7 +169,7 @@ fun MedRow(
         .fillMaxWidth()
         .heightIn(min = 56.dp)
         .then(if (onClick != null) Modifier.tap(onClick = onClick, onLongClick = onLongClick, sink = 0.98f) else Modifier)
-        .background(if (milk) p.milk else if (p.dark && !p.raised) Color(0x1FFFFFFF) else p.card, RoundedCornerShape(20.dp))
+        .background(if (milk) p.milk else if (p.dark && !p.raised && !flat) Color(0x1FFFFFFF) else p.card, RoundedCornerShape(20.dp))
         .semantics(mergeDescendants = true) {
             if (state != null) stateDescription = when (state) {
                 DoseState.Taken -> "taken"
@@ -199,18 +201,8 @@ fun DoseMark(state: DoseState, index: Int) {
         if (on && !shown && !reduced) delay(index * 60L)
         shown = on
     }
-    val s by animateFloatAsState(if (shown) 1f else 0.6f, if (reduced) tween(0) else spring(0.6f, 600f), label = "mark")
-    val a by animateFloatAsState(if (shown) 1f else 0f, tween(160, easing = EaseOut), label = "markAlpha")
-    Box(
-        Modifier
-            .size(28.dp)
-            .graphicsLayer { scaleX = s; scaleY = s; alpha = a }
-            .background(if (state == DoseState.Skipped) p.line else p.pipWash, CircleShape)
-            .semantics { hideFromAccessibility() },
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(if (state == DoseState.Skipped) Ic.Skip else Ic.Check, if (state == DoseState.Skipped) p.soft else p.pipInk, size = 16.dp, stroke = 2.6f)
-    }
+    if (shown) Tick(size = 28.dp, skipped = state == DoseState.Skipped)
+    else Spacer(Modifier.size(28.dp))
 }
 
 data class SwipeAct(val label: String, val icon: Ic, val color: Color, val run: () -> Unit)
