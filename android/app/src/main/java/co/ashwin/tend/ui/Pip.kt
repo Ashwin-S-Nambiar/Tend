@@ -340,8 +340,8 @@ fun Pip(
                 for ((i, spec) in listOf(Triple(150f, 44f, 22f), Triple(166f, 28f, 15f)).withIndex()) {
                     val p = if (reduced) 0.4f else (((t + i * 1400) % 3000) / 3000f)
                     val alpha = if (p < 0.4f) p / 0.4f * 0.9f else 0.9f * (1 - (p - 0.4f) / 0.6f)
-                    val layout = measurer.measure("z", display(spec.third.toInt(), 800, color = palette.star))
-                    drawText(layout, topLeft = Offset(spec.first + 10 * p, spec.second - spec.third + 6 - 20 * p), alpha = alpha.coerceIn(0f, 1f))
+                    val layout = measurer.measure("z", display(spec.third.toInt(), 800, color = palette.star).copy(fontSize = spec.third.toSp(), lineHeight = spec.third.toSp()))
+                    drawText(layout, topLeft = Offset(spec.first + 10 * p - layout.size.width / 2f, spec.second - 20 * p - layout.size.height / 2f), alpha = alpha.coerceIn(0f, 1f))
                 }
             }
         }
