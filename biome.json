@@ -24,9 +24,6 @@
       "a11y": {
         "useSemanticElements": "off"
       }
-    },
-    "domains": {
-      "react": "recommended"
     }
   },
   "javascript": {
@@ -34,11 +31,6 @@
       "quoteStyle": "single",
       "jsxQuoteStyle": "double",
       "semicolons": "always"
-    }
-  },
-  "css": {
-    "parser": {
-      "tailwindDirectives": false
     }
   },
   "assist": {
