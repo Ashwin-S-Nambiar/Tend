@@ -375,6 +375,28 @@ html:not([data-os]) [data-only="android"] {
 }
 .top nav .btn {
   margin-left: 8px;
+  transition:
+    opacity 200ms var(--ease-out),
+    scale 260ms var(--ease-out),
+    background-color 160ms var(--ease-out),
+    visibility 0s;
+}
+.top nav a.wide {
+  transition:
+    translate 260ms var(--ease-out),
+    background-color 160ms var(--ease-out);
+}
+.top[data-quiet] nav .btn {
+  opacity: 0;
+  scale: 0.9;
+  visibility: hidden;
+  transition:
+    opacity 140ms var(--ease-out),
+    scale 200ms var(--ease-out),
+    visibility 0s 140ms;
+}
+.top[data-quiet] nav a.wide {
+  translate: var(--get, 108px) 0;
 }
 @media (max-width: 599px) {
   .top nav a.wide {

@@ -45,7 +45,21 @@ addEventListener(
 );
 for (const m of moments) watch.observe(m);
 
-const top = document.querySelector('.top');
+const top = document.querySelector<HTMLElement>('.top');
+const get = top?.querySelector<HTMLElement>('.btn');
+const offers = new Set<Element>();
+const near = new IntersectionObserver(
+  (entries) => {
+    for (const e of entries)
+      offers[e.isIntersecting ? 'add' : 'delete'](e.target);
+    top?.style.setProperty('--get', `${(get?.offsetWidth ?? 0) + 8}px`);
+    top?.toggleAttribute('data-quiet', offers.size > 0);
+  },
+  { rootMargin: '-64px 0px 0px 0px' },
+);
+for (const n of document.querySelectorAll('.cta, #install, .foot')) {
+  near.observe(n);
+}
 const dark = new Set<Element>();
 const edge = new IntersectionObserver(
   (entries) => {
