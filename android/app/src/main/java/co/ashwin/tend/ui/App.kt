@@ -157,7 +157,8 @@ fun TendRoot(reduced: Boolean, splash: Boolean, onSplashDone: () -> Unit, setBar
     val dark = isDark()
     val overlays = remember { Overlays() }
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val layout = layoutFor(maxWidth.value.toInt(), maxHeight.value.toInt())
+        val density = LocalDensity.current
+        val layout = with(density) { layoutFor(constraints.maxWidth.toDp().value.toInt(), constraints.maxHeight.toDp().value.toInt()) }
         // Onboarding stays until it is finished or dismissed, even after its first medicine is added.
         val welcome = !s.settings.onboarded
         var leaving by remember { mutableStateOf(false) }
@@ -178,7 +179,7 @@ fun TendRoot(reduced: Boolean, splash: Boolean, onSplashDone: () -> Unit, setBar
                 LocalLayout provides layout,
                 LocalOverlays provides overlays,
                 LocalWide provides layout.dialogs,
-                LocalDensity provides Density(LocalDensity.current.density, LocalDensity.current.fontScale.coerceAtMost(if (layout.narrow) 1.15f else 1.3f)),
+                LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(if (layout.narrow) 1.15f else 1.3f)),
             ) {
                 val keys = remember { FocusRequester() }
                 val page = rememberLayerBackdrop()
