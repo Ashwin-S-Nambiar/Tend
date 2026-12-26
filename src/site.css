@@ -1433,6 +1433,12 @@ html[data-os="iphone"] [data-os-card="iphone"] {
   }
 }
 
+@media (max-width: 359px) {
+  .foot nav a {
+    padding: 0 9px;
+    font-size: 15px;
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
   .hero-art .iphone,
   .hero-art .android {
@@ -1480,7 +1486,7 @@ html[data-os="iphone"] [data-os-card="iphone"] {
 }
 @keyframes reveal {
   from {
-    transform: translateY(36px);
+    transform: translateY(10px);
   }
 }
 
