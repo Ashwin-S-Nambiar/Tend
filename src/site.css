@@ -663,7 +663,7 @@ html[data-os="android"] .hero-art .iphone {
   position: relative;
   overflow: hidden;
   border-radius: var(--r);
-  background: #faf7f3;
+  background: var(--milk);
 }
 .phone .screen {
   aspect-ratio: 720 / 1600;
