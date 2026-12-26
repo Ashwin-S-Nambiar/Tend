@@ -2,7 +2,7 @@
 set -eu
 cd "$(dirname "$0")"
 out="${1:-$PWD/build}"
-version="${TEND_VERSION_NAME:-1.1.0}"
+version="${TEND_VERSION_NAME:-1.1.1}"
 mkdir -p "$out"
 xcodebuild build -quiet -project Tend.xcodeproj -scheme Tend -configuration Release -destination 'generic/platform=iOS' -derivedDataPath "$out/derived" \
   CODE_SIGNING_ALLOWED=NO MARKETING_VERSION="$version" CURRENT_PROJECT_VERSION="${TEND_VERSION_CODE:-1}"
