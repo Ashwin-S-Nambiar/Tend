@@ -552,7 +552,7 @@ private fun EntrySheet(entry: Entry?, onDone: () -> Unit) {
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (!e.prn && e.status != EntryStatus.Taken) SheetRow("Taken on time", Ic.Check) { done(record(Repo.now.data, e, DoseStatus.Taken)) }
-            SheetRow(if (e.status == EntryStatus.Taken) "Change the time" else "Taken at another time", Ic.Logtime) { late = true }
+            SheetRow(if (e.status == EntryStatus.Taken) "Change the time" else "Log another time", Ic.Logtime) { late = true }
             if (!e.prn && e.status != EntryStatus.Skipped) SheetRow("Skipped", Ic.Skip) { done(record(Repo.now.data, e, DoseStatus.Skipped)) }
             if (logged) SheetRow(if (e.prn) "Remove this entry" else "Clear this entry", Ic.Trash, danger = true) { done(erase(Repo.now.data, e)) }
         }

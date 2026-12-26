@@ -335,7 +335,7 @@ struct EntrySheet: View {
             }
             VStack(spacing: 0) {
                 if !entry.prn, entry.status != .taken { row("Taken on time", .icCheck) { done(record(store.state.book, entry, .taken)) } }
-                row(entry.status == .taken ? "Change the time" : "Taken at another time", .icLogtime) { late = true }
+                row(entry.status == .taken ? "Change the time" : "Log another time", .icLogtime) { late = true }
                 if !entry.prn, entry.status != .skipped { row("Skipped", .icSkip) { done(record(store.state.book, entry, .skipped)) } }
                 if entry.status == .taken || entry.status == .skipped { row(entry.prn ? "Remove this entry" : "Clear this entry", .icTrash, p.danger) { done(erase(store.state.book, entry)) } }
             }

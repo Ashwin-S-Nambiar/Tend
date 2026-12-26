@@ -121,6 +121,7 @@ import co.ashwin.tend.ui.body
 import co.ashwin.tend.ui.display
 import co.ashwin.tend.ui.rememberStored
 import co.ashwin.tend.ui.tap
+import co.ashwin.tend.ui.Mark
 import co.ashwin.tend.ui.toast
 import java.io.File
 import java.time.ZoneId
@@ -236,14 +237,14 @@ fun YouScreen(top: Dp) {
         uri ?: return@rememberLauncherForActivityResult
         runCatching {
             context.contentResolver.openOutputStream(uri)!!.use { it.write(buildIcs(active, s.settings.routines).encodeToByteArray()) }
-        }.onSuccess { toast("Calendar file saved") }.onFailure { toast("Couldn't save the calendar file") }
+        }.onSuccess { toast("Calendar file saved") }.onFailure { toast("Couldn't save the calendar file", Mark.Failed) }
     }
     val saveBackup = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
         uri ?: return@rememberLauncherForActivityResult
         val now = Repo.now
         runCatching {
             context.contentResolver.openOutputStream(uri)!!.use { it.write(exportBackup(now.meds, now.logs, now.settings.routines, now.settings.name).encodeToByteArray()) }
-        }.onSuccess { toast("Backup saved") }.onFailure { toast("Couldn't save the backup") }
+        }.onSuccess { toast("Backup saved") }.onFailure { toast("Couldn't save the backup", Mark.Failed) }
     }
     val restore = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri ?: return@rememberLauncherForActivityResult
@@ -260,9 +261,9 @@ fun YouScreen(top: Dp) {
             }
             toast("Backup restored") { Repo.update { it.copy(meds = prev.meds, logs = prev.logs, settings = it.settings.copy(routines = prev.settings.routines, name = prev.settings.name)) } }
         } catch (e: NotABackup) {
-            toast("That file isn't a Tend backup")
+            toast("That file isn't a Tend backup", Mark.Failed)
         } catch (e: Exception) {
-            toast("Couldn't read that file")
+            toast("Couldn't read that file", Mark.Failed)
         }
     }
 

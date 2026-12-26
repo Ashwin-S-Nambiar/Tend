@@ -136,7 +136,7 @@ fun act(outcome: Outcome?) {
     outcome ?: return
     val undo = Repo.apply(outcome)
     Feels.feel(outcome.feel)
-    toast(outcome.message, undo)
+    toast(outcome, undo)
 }
 
 @Composable
@@ -412,7 +412,7 @@ private fun DueCard(
         actions = listOf(
             SheetAction("Snooze 10 min", Ic.Snooze) { act(snooze(Repo.now.data, slot.group, 10)) },
             SheetAction("Snooze 30 min", Ic.Snooze) { act(snooze(Repo.now.data, slot.group, 30)) },
-            SheetAction("Taken at another time", Ic.Logtime) { late = true },
+            SheetAction("Log another time", Ic.Logtime) { late = true },
             SheetAction("Choose medicines", Ic.List) { Nav.open(Over.Dose(slot.key)) },
             SheetAction(if (open.size > 1) "Skip all" else "Skip", Ic.Skip, danger = true) { act(skip(Repo.now.data, open, slot.label)) },
         ),

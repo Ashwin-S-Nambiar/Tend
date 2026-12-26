@@ -46,7 +46,9 @@ struct HistoryFilter: Hashable {
 struct Toast: Identifiable, Equatable {
     let id = UUID()
     var text: String
+    var mark = Mark.done
     var undo: (() -> Void)?
+    enum Mark { case done, skipped, snoozed, failed }
     static func == (a: Toast, b: Toast) -> Bool { a.id == b.id }
 }
 
@@ -89,11 +91,11 @@ final class Router {
         let undo = withAnimation(.smooth(duration: 0.35)) { Store.shared.apply(outcome) }
         tick()
         Feels.play(outcome.feel)
-        say(outcome.message, undo: undo)
+        say(outcome.message, outcome.feel == .skip ? .skipped : outcome.feel == .snooze ? .snoozed : .done, undo: undo)
     }
 
-    func say(_ text: String, undo: (() -> Void)? = nil) {
-        withAnimation(.snappy) { toast = Toast(text: text, undo: undo) }
+    func say(_ text: String, _ mark: Toast.Mark = .done, undo: (() -> Void)? = nil) {
+        withAnimation(.snappy) { toast = Toast(text: text, mark: mark, undo: undo) }
         AccessibilityNotification.Announcement(text).post()
     }
 

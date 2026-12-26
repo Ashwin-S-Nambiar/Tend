@@ -175,7 +175,7 @@ struct Welcome: View {
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboard = false }
         .gesture(swipe)
         .sensoryFeedback(.selection, trigger: step)
-        .overlay(alignment: .top) { ToastHost() }
+        .overlay(alignment: .top) { ToastHost(edge: .top) }
         .sheet(item: $editing) { e in if case .edit(let id) = e { Editor(store.meds.find(id)) } else { Editor(nil) } }
         .restoring($restoring) { name = store.settings.name; go(2) }
         .onChange(of: night, initial: true) { router.dusk = night }

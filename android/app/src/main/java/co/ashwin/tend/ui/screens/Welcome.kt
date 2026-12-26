@@ -159,6 +159,7 @@ import co.ashwin.tend.ui.body
 import co.ashwin.tend.ui.display
 import co.ashwin.tend.ui.rememberStored
 import co.ashwin.tend.ui.tap
+import co.ashwin.tend.ui.Mark
 import co.ashwin.tend.ui.toast
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -341,7 +342,7 @@ fun WelcomeScreen(finish: () -> Unit) {
                 )
             }
             name = Repo.now.settings.name
-        }.onSuccess { toast("Backup restored"); go(2) }.onFailure { toast("That file isn't a Tend backup") }
+        }.onSuccess { toast("Backup restored"); go(2) }.onFailure { toast("That file isn't a Tend backup", Mark.Failed) }
     }
 
     BackHandler(step > 0) { go(step - 1) }

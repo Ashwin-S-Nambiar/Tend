@@ -126,6 +126,7 @@ import co.ashwin.tend.ui.numberText
 import co.ashwin.tend.ui.rememberStored
 import co.ashwin.tend.ui.shown
 import co.ashwin.tend.ui.tap
+import co.ashwin.tend.ui.Mark
 import co.ashwin.tend.ui.toast
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
@@ -401,16 +402,16 @@ private fun Shorthand(onApply: (Parsed) -> Unit) {
                     val lines = result.textBlocks.flatMap { b -> b.lines.map { it.text } }
                     text = shorthandFromScan(lines)
                     scanning = false
-                    if (text.isEmpty()) toast("Couldn't read that label. Try again in better light.")
+                    if (text.isEmpty()) toast("Couldn't read that label. Try again in better light.", Mark.Failed)
                     else Feels.haptic(Haptic.Success)
                 }
                 .addOnFailureListener {
                     scanning = false
-                    toast("Couldn't read that label. Type it instead.")
+                    toast("Couldn't read that label. Type it instead.", Mark.Failed)
                 }
         }.onFailure {
             scanning = false
-            toast("Couldn't open the photo.")
+            toast("Couldn't open the photo.", Mark.Failed)
         }
     }
     Field(
@@ -431,7 +432,7 @@ private fun Shorthand(onApply: (Parsed) -> Unit) {
                     val file = File(dir, "label.jpg")
                     val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
                     photo.value = uri
-                    runCatching { camera.launch(uri) }.onFailure { toast("No camera app found") }
+                    runCatching { camera.launch(uri) }.onFailure { toast("No camera app found", Mark.Failed) }
                 }.semantics { contentDescription = "Scan a label" }.background(p.pipWash, RoundedCornerShape(12.dp)),
                 contentAlignment = Alignment.Center,
             ) { Icon(Ic.Camera, p.pipInk, size = 22.dp) }

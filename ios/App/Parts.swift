@@ -333,36 +333,76 @@ private struct Gutters: ViewModifier {
 }
 
 struct ToastHost: View {
+    var edge = Edge.bottom
     @State private var router = Router.shared
-    @Environment(\.palette) private var p
     @Environment(\.accessibilityReduceMotion) private var reduced
 
     var body: some View {
         ZStack {
             if let t = router.toast {
-                HStack(spacing: 12) {
-                    Text(t.text).font(.ui(15, .semibold)).oneLine()
-                    if let undo = t.undo {
-                        Button("Undo") {
-                            withAnimation(.smooth) { undo(); router.toast = nil }
-                            router.tick()
-                            Feels.tap()
-                        }
-                        .font(.display(15, .bold)).foregroundStyle(p.pipInk).frame(minHeight: 44).buttonStyle(.plain)
+                ToastPill(toast: t, edge: edge)
+                    .transition(reduced ? .opacity : .move(edge: edge).combined(with: .opacity).combined(with: .scale(scale: 0.9)))
+                    .id(t.id)
+                    .task(id: t.id) {
+                        try? await Task.sleep(for: .seconds(t.undo == nil ? 3 : 5))
+                        if !Task.isCancelled { withAnimation(.snappy) { router.toast = nil } }
                     }
-                }
-                .foregroundStyle(p.ink)
-                .padding(.horizontal, 20).frame(minHeight: 48)
-                .glassEffect(.regular.interactive(), in: .capsule)
-                .padding(.horizontal, 16)
-                .transition(reduced ? .opacity : .move(edge: .bottom).combined(with: .opacity).combined(with: .scale(scale: 0.9)))
-                .id(t.id)
-                .task(id: t.id) {
-                    try? await Task.sleep(for: .seconds(t.undo == nil ? 3 : 5))
-                    if !Task.isCancelled { withAnimation(.snappy) { router.toast = nil } }
-                }
             }
         }
+    }
+}
+
+private struct ToastPill: View {
+    var toast: Toast
+    var edge: Edge
+    @State private var drag: CGFloat = 0
+    @Environment(\.palette) private var p
+    @Environment(\.dynamicTypeSize) private var type
+
+    private var size: CGFloat { type > .large ? 17 : 15 }
+
+    var body: some View {
+        HStack(spacing: 10) {
+            mark.accessibilityHidden(true)
+            Text(toast.text).font(.custom("Rethink Sans", fixedSize: size).weight(.semibold)).oneLine()
+            if let undo = toast.undo {
+                Button {
+                    withAnimation(.smooth) { undo(); Router.shared.toast = nil }
+                    Router.shared.tick()
+                    Feels.tap()
+                } label: {
+                    Text("Undo").font(.custom("Gabarito", fixedSize: size).weight(.bold)).foregroundStyle(p.pipInk).oneLine()
+                        .padding(.horizontal, 14).frame(height: 36).background(p.pipWash, in: .capsule).frame(minHeight: 44)
+                }
+                .buttonStyle(Pressable()).padding(.leading, 4)
+            }
+        }
+        .foregroundStyle(p.ink)
+        .padding(.leading, 12).padding(.trailing, toast.undo == nil ? 20 : 8).frame(minHeight: 52)
+        .glassEffect(.regular.tint(p.card.opacity(0.82)), in: .capsule)
+        .shadow(color: .black.opacity(0.1), radius: 14, y: 5)
+        .frame(maxWidth: 480).padding(.horizontal, 16)
+        .offset(y: drag)
+        .simultaneousGesture(DragGesture(minimumDistance: 8).onChanged { g in
+            let y = edge == .bottom ? g.translation.height : -g.translation.height
+            drag = (y > 0 ? y : y / 6) * (edge == .bottom ? 1 : -1)
+        }.onEnded { g in
+            let y = edge == .bottom ? g.predictedEndTranslation.height : -g.predictedEndTranslation.height
+            withAnimation(.snappy) { if y > 40 { Router.shared.toast = nil } else { drag = 0 } }
+        })
+    }
+
+    @ViewBuilder private var mark: some View {
+        switch toast.mark {
+        case .done: Tick(size: 28)
+        case .skipped: Tick(size: 28, skipped: true)
+        case .snoozed: badge(.icSnooze, p.pipInk, p.pipWash)
+        case .failed: badge(.icClose, p.soft, p.line)
+        }
+    }
+
+    private func badge(_ icon: ImageResource, _ ink: Color, _ disc: Color) -> some View {
+        Glyph(icon, size: 18).foregroundStyle(ink).frame(width: 28, height: 28).background(disc, in: .circle)
     }
 }
 

@@ -283,7 +283,7 @@ private struct MedicineFields: View {
         let request = RecognizeTextRequest()
         let found = try? await request.perform(on: data)
         line = shorthandFromScan((found ?? []).compactMap { $0.topCandidates(1).first?.string })
-        if line.isEmpty { Router.shared.say("Couldn’t read that label") } else { Feels.success() }
+        if line.isEmpty { Router.shared.say("Couldn’t read that label", .failed) } else { Feels.success() }
     }
 }
 

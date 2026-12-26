@@ -195,7 +195,7 @@ struct DueCard: View {
                         Menu {
                             Button("Snooze 10 min", image: .icSnooze) { router.act(snooze(store.state.book, slot.group, minutes: 10)) }
                             Button("Snooze 30 min", image: .icSnooze) { router.act(snooze(store.state.book, slot.group, minutes: 30)) }
-                            Button("Taken at another time", image: .icLogtime) { late = true }
+                            Button("Log another time", image: .icLogtime) { late = true }
                             Button("Choose medicines", image: .icList) { router.show(.dose(slot.key)) }
                             Divider()
                             Button(open.count > 1 ? "Skip all" : "Skip", image: .icSkip, role: .destructive) { router.act(skip(store.state.book, open, slot.label)) }
