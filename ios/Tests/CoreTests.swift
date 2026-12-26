@@ -361,6 +361,21 @@ private let metformin = with { $0.id = "m"; $0.name = "Metformin"; $0.schedule =
 }
 
 @Suite(.serialized) struct BackupTests {
+    @Test func `the name travels with the backup and old backups have none`() throws {
+        let out = try exportBackup(Book(meds: [], logs: []), [], name: "Asha")
+        #expect(try readBackup(out).name == "Asha")
+        let old = Data(#"{"app":"tend","version":1,"exported":"","meds":[],"logs":[]}"#.utf8)
+        #expect(try readBackup(old).name == nil)
+    }
+
+    @Test func `names are tidied before they reach the greeting`() {
+        #expect(tidyName("  Asha   Rao \n") == "Asha Rao")
+        #expect(tidyName(String(repeating: "a", count: 40)).count == 24)
+        #expect(tidyName("   ").isEmpty)
+        #expect(greeting(9, name: "") == "Good morning")
+        #expect(greeting(18, name: "Asha") == "Good evening, Asha")
+    }
+
     init() { resetClock() }
 
     private let android = """

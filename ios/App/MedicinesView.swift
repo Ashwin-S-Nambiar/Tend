@@ -21,7 +21,7 @@ struct MedicinesView: View {
             .page("Medicines")
             .toolbar {
                 ToolbarSpacer(.fixed)
-                ToolbarItem(placement: .primaryAction) { Button("Add medicine", systemImage: "plus") { router.show(.add) } }
+                ToolbarItem(placement: .primaryAction) { Button("Add medicine", image: .icPlus) { router.show(.add) } }
             }
             .navigationDestination(for: String.self) { MedicineDetail(id: $0) }
         }
@@ -38,7 +38,7 @@ struct MedicinesView: View {
                     Pip(.idle, size: 112, poke: true)
                     Text("No medicines yet").font(.display(22)).oneLine()
                     Text("Add one and it shows up on Today at the right time.").foregroundStyle(p.soft).multilineTextAlignment(.center)
-                    Primary("Add a medicine", icon: "plus", wide: false) { router.show(.add) }.padding(.top, 6)
+                    Primary("Add a medicine", icon: .icPlus, wide: false) { router.show(.add) }.padding(.top, 6)
                 }
                 .frame(maxWidth: .infinity).padding(.vertical, 32).listRowBackground(p.card)
             } else {
@@ -75,7 +75,7 @@ struct MedicinesView: View {
                     }
                     .layoutPriority(1)
                 }
-                if !wide { Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(p.soft) }
+                if !wide { Glyph(.icNext, size: 16).foregroundStyle(p.soft) }
             }
             .padding(.vertical, 6).contentShape(.rect).foregroundStyle(p.ink)
         }
@@ -83,8 +83,8 @@ struct MedicinesView: View {
         .listRowBackground(on ? p.pipWash : p.card)
         .listRowInsets(EdgeInsets(top: 4, leading: 12, bottom: 4, trailing: 14))
         .swipeActions(edge: .trailing) {
-            Button(med.isArchived ? "Bring back" : "Archive", systemImage: "archivebox") { MedicineActions.archive(med) }.tint(p.dusk)
-            Button("Edit", systemImage: "pencil") { router.panel = .edit(med.id) }.tint(p.pipDeep)
+            Button(med.isArchived ? "Bring back" : "Archive", image: .icArchive) { MedicineActions.archive(med) }.tint(p.dusk)
+            Button("Edit", image: .icEdit) { router.panel = .edit(med.id) }.tint(p.pipDeep)
         }
         .contextMenu { MedicineActions.menu(med) }
         .accessibilityElement(children: .combine).accessibilityAddTraits(.isButton)
@@ -109,9 +109,9 @@ enum MedicineActions {
     }
 
     @ViewBuilder static func menu(_ med: Medicine, delete ask: (() -> Void)? = nil) -> some View {
-        Button("Edit", systemImage: "pencil") { Router.shared.panel = .edit(med.id) }
-        Button(med.isArchived ? "Bring back" : "Archive", systemImage: "archivebox") { archive(med) }
-        Button("Delete", systemImage: "trash", role: .destructive) { ask?() ?? delete(med) }
+        Button("Edit", image: .icEdit) { Router.shared.panel = .edit(med.id) }
+        Button(med.isArchived ? "Bring back" : "Archive", image: .icArchive) { archive(med) }
+        Button("Delete", image: .icTrash, role: .destructive) { ask?() ?? delete(med) }
     }
 }
 
@@ -179,8 +179,8 @@ struct MedicineDetail: View {
         }
         .padding(16).column(720)
         .toolbar {
-            ToolbarItem { Button("Edit", systemImage: "pencil") { router.panel = .edit(med.id) } }
-            ToolbarItem { Menu("More options", systemImage: "ellipsis") { MedicineActions.menu(med) { asking = true } } }
+            ToolbarItem { Button("Edit", image: .icEdit) { router.panel = .edit(med.id) } }
+            ToolbarItem { Menu("More options", image: .icMore) { MedicineActions.menu(med) { asking = true } } }
         }
         .confirmationDialog("Delete \(med.name) and its history?", isPresented: $asking, titleVisibility: .visible) {
             Button("Delete", role: .destructive) { MedicineActions.delete(med) }

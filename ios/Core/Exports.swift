@@ -44,6 +44,7 @@ struct Backup: Codable {
     var app: String
     var version: Int
     var exported: String
+    var name: String?
     var routines: [Routine]?
     var meds: [Medicine]
     var logs: [DoseLog]
@@ -51,10 +52,10 @@ struct Backup: Codable {
 
 struct NotABackup: Error {}
 
-func exportBackup(_ book: Book, _ routines: [Routine], now: Date = Clock.now()) throws -> Data {
+func exportBackup(_ book: Book, _ routines: [Routine], name: String = "", now: Date = Clock.now()) throws -> Data {
     let e = JSONEncoder()
     e.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
-    return try e.encode(Backup(app: "tend", version: 1, exported: now.ISO8601Format(), routines: routines, meds: book.meds, logs: book.logs))
+    return try e.encode(Backup(app: "tend", version: 1, exported: now.ISO8601Format(), name: name.isEmpty ? nil : name, routines: routines, meds: book.meds, logs: book.logs))
 }
 
 func readBackup(_ data: Data) throws -> Backup {

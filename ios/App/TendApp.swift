@@ -9,7 +9,6 @@ struct TendApp: App {
 
     init() {
         Style.fonts()
-        Notifier.register()
     }
 
     var body: some Scene {
@@ -48,9 +47,11 @@ enum Refresh {
 @MainActor
 final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCenterDelegate {
     private var zone = Clock.deviceZone().identifier
+    private var settling: Task<Void, Never>?
 
     func application(_ app: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         UNUserNotificationCenter.current().delegate = self
+        Task { Notifier.register() }
         return true
     }
 
@@ -65,9 +66,13 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         NSTimeZone.resetSystemTimeZone()
         Clock.followDevice()
         Store.shared.reload()
-        Notifier.replan(Store.shared.state)
         Router.shared.tick()
         zoneChanged()
+        settling?.cancel()
+        settling = Task {
+            try? await Task.sleep(for: .seconds(1.2))
+            if !Task.isCancelled { Notifier.replan(Store.shared.state) }
+        }
         Task { await Router.shared.readPermission() }
     }
 

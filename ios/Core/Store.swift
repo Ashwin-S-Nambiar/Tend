@@ -12,6 +12,7 @@ struct Travel: Codable, Hashable {
 }
 
 struct Settings: Codable, Hashable {
+    var name = ""
     var routines = Routine.defaults
     var theme = Theme.system
     var sound = true
@@ -25,6 +26,7 @@ struct Settings: Codable, Hashable {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let d = Settings()
+        name = (try? c.decode(String.self, forKey: .name)) ?? d.name
         routines = (try? c.decode([Routine].self, forKey: .routines)) ?? d.routines
         theme = (try? c.decode(Theme.self, forKey: .theme)) ?? d.theme
         sound = (try? c.decode(Bool.self, forKey: .sound)) ?? d.sound

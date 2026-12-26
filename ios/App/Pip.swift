@@ -180,7 +180,7 @@ struct Pip: View {
     }
 
     var body: some View {
-        TimelineView(.animation(paused: reduced)) { time in
+        TimelineView(.animation(minimumInterval: 1 / 60, paused: reduced || mood == .low)) { time in
             let t = time.date.timeIntervalSinceReferenceDate
             Canvas { ctx, _ in draw(&ctx, t) }
                 .id(still)
@@ -207,7 +207,7 @@ struct Pip: View {
 
     private func draw(_ ctx: inout GraphicsContext, _ t: Double) {
         rig.set(mood, t)
-        if reduced { rig.settle(Date.now.timeIntervalSinceReferenceDate) } else { rig.step(t) }
+        if reduced || mood == .low { rig.settle(Date.now.timeIntervalSinceReferenceDate) } else { rig.step(t) }
         let gap = size * (Self.room - 1) / 2
         ctx.translateBy(x: gap, y: gap)
         ctx.scaleBy(x: size / 200, y: size / 200)

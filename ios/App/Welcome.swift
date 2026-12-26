@@ -1,14 +1,9 @@
 import SwiftUI
 
-private let skies = [0xFFC845, 0xFFC98A, 0xFFCDB6, 0xE6D0EE, 0xC3E4F9, 0x5C7FB8, 0x182544].map { Color(UInt32($0)) }
-private let hills = [0xF2B22E, 0xFBAE62, 0xFFAF8D, 0xCDB0E0, 0x9DD2F4, 0x3F5E9C, 0x22335C].map { Color(UInt32($0)) }
-private let orbs = [0xFFE9A6, 0xFFB56E, 0xFF8B5E, 0xC99BE0, 0x7CC4F0, 0x6FA6DE, 0x6FA6DE].map { Color(UInt32($0)) }
-
-private func blend(_ list: [Color], _ pos: Double) -> Color {
-    let x = min(max(pos * 2, 0), Double(list.count - 1))
-    let i = min(Int(x), list.count - 2)
-    return list[i].mix(with: list[i + 1], by: x - Double(i), in: .device)
-}
+private let skies = [0xFFC845, 0xFFCDB6, 0xC3E4F9, 0x182544].map { Color(UInt32($0)) }
+private let hills = [0xF2B22E, 0xFFAF8D, 0x9DD2F4, 0x22335C].map { Color(UInt32($0)) }
+private let orbs = [0xFFE9A6, 0xFF8B5E, 0x7CC4F0, 0xFFE38A].map { Color(UInt32($0)) }
+private let stars = [(0.08, 0.2, 1.6), (0.2, 0.5, 1.1), (0.33, 0.12, 1.3), (0.47, 0.34, 1), (0.6, 0.08, 1.4), (0.68, 0.44, 1.1), (0.8, 0.2, 1.6), (0.92, 0.52, 1), (0.14, 0.74, 1), (0.88, 0.76, 1.2)]
 
 private struct Sky: View, Animatable {
     var pos: Double
@@ -23,17 +18,10 @@ private struct Sky: View, Animatable {
     var body: some View {
         Canvas { ctx, s in
             let at = min(max(pos, 0), 3), w = s.width, reach = min(reach, w)
-            ctx.fill(Path(CGRect(origin: .zero, size: s)), with: .color(blend(skies, at)))
-            let night = min(max(at - 2, 0), 1)
-            func disc(_ c: CGPoint, _ r: CGFloat) -> Path { Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)) }
-            for (x, y, r) in [(0.08, 0.2, 1.6), (0.2, 0.5, 1.1), (0.33, 0.12, 1.3), (0.47, 0.34, 1), (0.6, 0.08, 1.4), (0.68, 0.44, 1.1), (0.8, 0.2, 1.6), (0.92, 0.52, 1), (0.14, 0.74, 1), (0.88, 0.76, 1.2)] where night > 0 {
-                ctx.fill(disc(CGPoint(x: x * w, y: y * ground), r), with: .color(Palette.light.star.opacity(night)))
-            }
             let r = min(reach * 0.17, ground * 0.2, 92), rx = min(reach * 0.36, 260), ry = ground * 0.74
+            func disc(_ c: CGPoint, _ r: CGFloat) -> Path { Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)) }
             func arc(_ t: Double) -> CGPoint { CGPoint(x: reach / 2 - cos(.pi * t) * rx, y: ground - sin(.pi * t) * ry) }
-            let sun = arc(at <= 2 ? 0.24 + at * 0.29 : 0.82 + (at - 2) * 0.4)
-            if sun.y < ground + r { ctx.fill(disc(sun, r), with: .color(blend(orbs, at))) }
-            if night > 0 { ctx.fill(moon(arc(-0.12 + 0.3 * night), r * 0.62), with: .color(Palette.light.star)) }
+            func orb(_ k: Int, _ push: Double) -> CGPoint { arc([0.24, 0.53, 0.82, 0.18][k] + push) }
             func hill(_ a: CGFloat, _ c1: (CGFloat, CGFloat), _ m: (CGFloat, CGFloat), _ c2: (CGFloat, CGFloat), _ e: CGFloat) -> Path {
                 Path { b in
                     b.move(to: CGPoint(x: 0, y: ground + a))
@@ -44,25 +32,95 @@ private struct Sky: View, Animatable {
                     b.closeSubpath()
                 }
             }
-            ctx.fill(hill(6, (0.24, -52), (0.56, -6), (0.8, 22), -30), with: .color(blend(hills, at).opacity(0.55)))
-            ctx.fill(hill(-18, (0.3, 26), (0.62, -8), (0.84, -30), 4), with: .color(blend(hills, at)))
+            func paint(_ c: inout GraphicsContext, _ k: Int, _ push: Double) {
+                c.fill(Path(CGRect(origin: .zero, size: s)), with: .color(skies[k]))
+                let at = orb(k, push)
+                if k == 3 {
+                    for (x, y, r) in stars { c.fill(disc(CGPoint(x: x * w, y: y * ground), r), with: .color(orbs[3])) }
+                    c.fill(moon(at, r * 0.62), with: .color(orbs[3]))
+                } else {
+                    c.fill(disc(at, r), with: .color(orbs[k]))
+                }
+                c.fill(hill(6, (0.24, -52), (0.56, -6), (0.8, 22), -30), with: .color(hills[k].opacity(0.55)))
+                c.fill(hill(-18, (0.3, 26), (0.62, -8), (0.84, -30), 4), with: .color(hills[k]))
+            }
+            let i = min(Int(at), 2), f = at - Double(i)
+            paint(&ctx, i, f * 0.1)
+            guard f > 0.001 else { return }
+            let c = orb(i, f * 0.1), open = f * f * (3 - 2 * f)
+            let far = hypot(max(c.x, w - c.x), max(c.y, s.height - c.y))
+            let edge = r + (far - r) * open
+            ctx.fill(disc(c, edge + 34 * sin(.pi * open)), with: .color(orbs[i].opacity(0.75)))
+            ctx.clip(to: disc(c, edge))
+            paint(&ctx, i + 1, -0.12 * (1 - open))
         }
+    }
+}
+
+private struct Track: View, Animatable {
+    var pos: Double
+    @Environment(\.palette) private var p
+
+    var animatableData: Double {
+        get { pos }
+        set { pos = newValue }
+    }
+
+    var body: some View {
+        Canvas { ctx, s in
+            let bead: CGFloat = 17, pad: CGFloat = 8, mid = s.height / 2
+            let step = (s.width - bead * 2 - pad * 2) / 3
+            func x(_ i: Double) -> CGFloat { pad + bead + step * i }
+            let tones = [p.sun, p.noon, p.dusk]
+            for i in 0..<3 {
+                let a = x(Double(i)) + 21, b = x(Double(i + 1)) - 21
+                func bar(_ to: CGFloat) -> Path { Path(roundedRect: CGRect(x: a, y: mid - 2, width: max(0, to - a), height: 4), cornerRadius: 2) }
+                ctx.fill(bar(b), with: .color(p.line))
+                let done = min(max(pos - Double(i), 0), 1)
+                if done > 0 { ctx.fill(bar(a + (b - a) * done), with: .color(tones[i])) }
+            }
+            var lifted = ctx
+            lifted.addFilter(.shadow(color: .black.opacity(p.isDark ? 0.4 : 0.14), radius: 5, y: 2))
+            let at = CGPoint(x: x(min(max(pos, 0), 3)), y: mid)
+            lifted.fill(Path(ellipseIn: CGRect(x: at.x - bead, y: mid - bead, width: bead * 2, height: bead * 2)), with: .color(p.isDark ? p.night2 : .white))
+            var q = p
+            if !p.isDark { q.star = Color(0x5C7FB8) }
+            for (i, scene) in [DayScene.morning, .afternoon, .evening, .night].enumerated() {
+                let near = max(0, 1 - abs(pos - Double(i)))
+                let size = 17 + 5 * near
+                var c = ctx
+                c.opacity = pos > Double(i) - 0.5 ? 1 : 0.4
+                c.translateBy(x: x(Double(i)) - size / 2, y: mid - size / 2)
+                c.scaleBy(x: size / 26, y: size / 26)
+                drawSceneIcon(&c, scene, q)
+            }
+        }
+        .frame(height: 46)
     }
 }
 
 private struct Rise: ViewModifier {
     var i: Int
+    var from: CGFloat
     @State private var up = false
     @Environment(\.accessibilityReduceMotion) private var reduced
 
     func body(content: Content) -> some View {
-        content.opacity(up ? 1 : 0).offset(y: up || reduced ? 0 : 18)
-            .onAppear { withAnimation(.timingCurve(0.23, 1, 0.32, 1, duration: 0.42).delay(0.07 + Double(i) * 0.045)) { up = true } }
+        content.opacity(up ? 1 : 0).offset(x: up || reduced ? 0 : from)
+            .onAppear { withAnimation(.spring(duration: 0.46, bounce: 0).delay(0.06 + Double(i) * 0.035)) { up = true } }
     }
+}
+
+private struct Gone: ViewModifier {
+    var x: CGFloat
+    var on: Bool
+
+    func body(content: Content) -> some View { content.offset(x: on ? x : 0).blur(radius: on ? 5 : 0).opacity(on ? 0 : 1) }
 }
 
 struct Welcome: View {
     @Binding var pip: CGRect
+    var leaving: Bool
     var finish: () -> Void
     @State private var step = 0
     @State private var pos = 0.0
@@ -71,7 +129,11 @@ struct Welcome: View {
     @State private var squash: CGFloat = 1
     @State private var ground: CGFloat = 0
     @State private var size = CGSize(width: 390, height: 800)
-    @State private var tall: CGFloat = 200
+    @State private var talls: [Int: CGFloat] = [:]
+    @State private var way: CGFloat = 1
+    @State private var name = Store.shared.settings.name
+    @FocusState private var typing: Bool
+    @State private var keyboard = false
     @State private var tried = false
     @State private var restoring = false
     @State private var editing: Panel?
@@ -85,6 +147,7 @@ struct Welcome: View {
     private var short: Bool { size.height < 700 }
     private var land: Bool { size.width > size.height && size.height < 520 }
     private var pad: Bool { size.width > 640 && !land }
+    private var alone: Bool { land && typing && keyboard }
 
     var body: some View {
         ZStack {
@@ -98,17 +161,23 @@ struct Welcome: View {
             } else {
                 VStack(spacing: 10) {
                     stage
-                    sheet.frame(maxWidth: pad ? 520 : .infinity).padding(.bottom, pad ? 40 : 0).ignoresSafeArea(edges: pad ? [] : .bottom)
+                    sheet.frame(maxWidth: pad ? 600 : .infinity).padding(.bottom, pad ? 40 : 0).ignoresSafeArea(.container, edges: pad ? [] : .bottom).layoutPriority(1)
                 }
             }
         }
         .coordinateSpace(.named("welcome"))
-        .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { if !typing || $0.width != size.width { size = $0 } }
+        .onTapGesture { typing = false }
+        .onChange(of: typing) { if !typing { keep() } }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { n in
+            keyboard = (n.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect ?? .zero).height > 120
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboard = false }
         .gesture(swipe)
         .sensoryFeedback(.selection, trigger: step)
         .overlay(alignment: .top) { ToastHost() }
         .sheet(item: $editing) { e in if case .edit(let id) = e { Editor(store.meds.find(id)) } else { Editor(nil) } }
-        .restoring($restoring) { go(2) }
+        .restoring($restoring) { name = store.settings.name; go(2) }
         .onChange(of: night, initial: true) { router.dusk = night }
     }
 
@@ -126,9 +195,15 @@ struct Welcome: View {
         }
     }
 
+    private func keep() {
+        name = tidyName(name)
+        if name != store.settings.name { store.settings { $0.name = name } }
+    }
+
     private func go(_ to: Int) {
         let n = min(max(to, 0), last)
         let moved = n != step
+        if moved { way = n > step ? 1 : -1; typing = false; keep() }
         withAnimation(reduced ? nil : .spring(duration: 0.7, bounce: 0)) { pos = Double(n) }
         withAnimation(.spring(duration: 0.38, bounce: 0.12)) { pull = 0; step = n }
         guard moved else { return }
@@ -145,7 +220,7 @@ struct Welcome: View {
 
     private var mood: Mood {
         switch step {
-        case 0: .hello
+        case 0: typing ? .adding : name.isEmpty && router.landed ? .hello : .done
         case 1: .idle
         case 2: store.meds.isEmpty ? .adding : .done
         default: tried ? .taken : router.allowed ? .done : .nudge
@@ -156,13 +231,18 @@ struct Welcome: View {
         GeometryReader { g in
             let room = g.size.height
             let preview = night && !land && room > 230
-            let s = min(max(room * 0.86, 64), preview ? min(150, room - 150) : pad ? 280 : 240)
+            let full: CGFloat = pad ? 280 : 240
+            let s = min(max(room * 0.86, 64), preview ? min(150, room - 150) : full)
             ZStack(alignment: .bottom) {
-                Pip(mood, size: s, poke: true)
+                Pip(mood, size: full, poke: true).environment(\.palette, .light).scaleEffect(s / full).frame(width: s, height: s)
+                    .opacity(router.landed && !leaving || reduced ? 1 : 0)
                     .scaleEffect(x: 2 - squash, y: squash, anchor: .bottom)
                     .rotationEffect(.degrees(reduced ? 0 : -16 * pull), anchor: .bottom)
                     .offset(y: hop)
-                    .background { GeometryReader { q in Color.clear.onChange(of: q.frame(in: .global), initial: true) { _, f in pip = f } } }
+                    .background { GeometryReader { q in Color.clear.onChange(of: q.frame(in: .global), initial: true) { _, f in
+                        pip = f
+                        if !router.landed { router.stage = (f, .done) }
+                    } } }
                 if preview {
                     Preview(done: tried) { withAnimation(.snappy) { tried = true }; Feels.success(); Feels.sound(.taken) }
                         .frame(maxWidth: 420).padding(.horizontal, 16).padding(.top, 8)
@@ -171,95 +251,121 @@ struct Welcome: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+            .animation(reduced ? nil : .spring(duration: 0.46, bounce: 0), value: room)
         }
-        .frame(minHeight: 100)
+        .frame(minHeight: typing ? 72 : 84)
     }
 
     private var sheet: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 6) {
-                ForEach(0...last, id: \.self) { i in
-                    Capsule().fill(p.line).overlay { Capsule().fill(p.pip).scaleEffect(x: min(max(pos - Double(i) + 1, 0), 1), anchor: .leading) }.clipShape(.capsule).frame(height: 4)
+            if !alone { Track(pos: pos).padding(.horizontal, 14).padding(.top, 14).padding(.bottom, 8)
+                .accessibilityElement().accessibilityLabel("Step \(step + 1) of \(last + 1)") }
+            ScrollView {
+                ZStack(alignment: .top) {
+                    content(step)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { [step] h in
+                            withAnimation(talls.isEmpty || reduced ? nil : .spring(duration: 0.46, bounce: 0)) { talls[step] = h }
+                        }
+                        .id(step)
+                        .transition(reduced ? .opacity : .asymmetric(insertion: .identity, removal: .modifier(active: Gone(x: -36 * way, on: true), identity: Gone(x: 0, on: false))))
                 }
             }
-            .padding(.horizontal, 24).padding(.top, 22).padding(.bottom, 16)
-            .accessibilityElement().accessibilityLabel("Step \(step + 1) of \(last + 1)")
-            ScrollView {
-                content.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { tall = $0 }
-            }
-            .scrollBounceBehavior(.basedOnSize).scrollIndicators(.hidden)
-            .frame(height: land ? nil : min(tall, max(120, size.height - (short ? 262 : 370))))
-            .id(step)
+            .scrollBounceBehavior(.basedOnSize).scrollIndicators(.hidden).scrollDismissesKeyboard(.interactively)
+            .frame(maxHeight: land ? .infinity : talls[step] ?? talls.values.max() ?? 220)
             .offset(x: -pull * size.width * 0.4).opacity(1 - min(0.8, abs(pull) * 1.1))
-            .transition(.opacity)
-            controls
+            if !alone { controls }
         }
         .frame(maxHeight: land ? .infinity : nil)
+        .clipShape(.rect(cornerRadius: 38))
         .background {
             Color.clear.glassEffect(.regular.tint(Palette.light.card.mix(with: Palette.dark.card, by: min(max(pos - 2, 0), 1)).opacity(0.72)), in: .rect(cornerRadius: 38))
         }
+        .offset(y: router.landed || leaving || reduced ? 0 : 90).opacity(router.landed || leaving || reduced ? 1 : 0)
+        .animation(.spring(duration: 0.5, bounce: 0.12), value: router.landed)
         .padding(land ? 10 : pad ? 0 : 8)
-        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { if !land { ground = $0 } }
+        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { y in
+            if !land { withAnimation(ground == 0 || reduced ? nil : .spring(duration: 0.46, bounce: 0)) { ground = y } }
+        }
         .environment(\.palette, p).environment(\.colorScheme, night ? .dark : .light).foregroundStyle(p.ink)
     }
 
-    private var content: some View {
+    private func content(_ step: Int) -> some View {
         VStack(alignment: .leading, spacing: short ? 8 : 12) {
-            Text(["Hi, I’m Pip", "When do you eat?", "What do you take?", router.allowed ? "You’re all set" : "Want a nudge?"][step])
-                .font(.display(32, relativeTo: .largeTitle)).oneLine().accessibilityAddTraits(.isHeader).modifier(Rise(i: 0))
-            Text([
-                "I’ll help you take your medicines on time. Everything stays on this device.",
-                "Doses can follow your meals and sleep. Move these to match your day.",
+            if !alone { Text(["Hi, I’m Pip", "When do you eat?", "What do you take?", router.allowed ? store.settings.name.isEmpty ? "You’re all set" : "All set, \(store.settings.name)" : "Want a nudge?"][step])
+                .font(.display(32, relativeTo: .largeTitle)).oneLine().accessibilityAddTraits(.isHeader).modifier(Rise(i: 0, from: 44 * way)) }
+            if !alone { Text([
+                "I’ll help you take your medicines on time. What should I call you?",
+                "Doses can follow your meals and sleep. Set your usual times.",
                 store.meds.isEmpty ? "Tablets, insulin, creams and more. Add one now or later." : "Add as many as you need. You can change them later.",
-                router.allowed ? "I’ll remind you at each time, and once more if you miss it." : "I’ll remind you at each time. Tap Taken up there to try it.",
-            ][step]).foregroundStyle(p.soft).fixedSize(horizontal: false, vertical: true).modifier(Rise(i: 1))
+                router.allowed ? "I’ll remind you at each time, and again if you miss it." : "I’ll remind you at each time. Tap Taken up there to try it.",
+            ][step]).foregroundStyle(p.soft).fixedSize(horizontal: false, vertical: true).modifier(Rise(i: 1, from: 44 * way)) }
             switch step {
+            case 0:
+                HStack(spacing: 12) {
+                    Glyph(.icYou, size: 24).foregroundStyle(p.pipInk)
+                    TextField("Your name", text: $name, prompt: Text("Your name, if you like").foregroundStyle(p.soft)).focused($typing).font(.ui(18, .medium))
+                        .textContentType(.givenName).textInputAutocapitalization(.words).autocorrectionDisabled().submitLabel(.done)
+                }
+                .padding(.horizontal, 16).frame(minHeight: 56).background(p.milk, in: .rect(cornerRadius: 20))
+                .overlay { RoundedRectangle(cornerRadius: 20).strokeBorder(p.pip, lineWidth: 2).opacity(typing ? 1 : 0) }
+                .animation(.easeOut(duration: 0.16), value: typing)
+                .contentShape(.rect).onTapGesture { typing = true }.modifier(Rise(i: 2, from: 44 * way))
             case 1:
                 ForEach(Array(RoutineId.allCases.enumerated()), id: \.element) { i, r in
-                    MealRow(id: r).padding(.leading, 14).padding(.trailing, 8).padding(.vertical, 4).background(p.milk, in: .rect(cornerRadius: 18)).modifier(Rise(i: 2 + i))
+                    MealRow(id: r, wait: 0.8 + Double(i) * 0.08).padding(.leading, 14).padding(.trailing, 8).padding(.vertical, 4).background(p.milk, in: .rect(cornerRadius: 18)).modifier(Rise(i: 2 + i, from: 44 * way))
                 }
             case 2:
                 ForEach(Array(store.meds.enumerated()), id: \.element.id) { i, m in
                     Button { editing = .edit(m.id) } label: {
-                        MedRow(m, note: shortSchedule(m.schedule).lowercased(), food: false, tile: p.card) { Image(systemName: "pencil").foregroundStyle(p.soft) }
+                        MedRow(m, note: shortSchedule(m.schedule).lowercased(), food: false, tile: p.card) { Glyph(.icEdit, size: 20).foregroundStyle(p.soft) }
                             .padding(10).padding(.trailing, 6).background(p.milk, in: .rect(cornerRadius: 20))
                     }
-                    .buttonStyle(Pressable()).modifier(Rise(i: 2 + i))
+                    .buttonStyle(Pressable()).modifier(Rise(i: 2 + i, from: 44 * way))
                 }
-                Quiet(store.meds.isEmpty ? "Add a medicine" : "Add another", icon: "plus") { editing = .add }.modifier(Rise(i: 2 + store.meds.count))
+                Quiet(store.meds.isEmpty ? "Add a medicine" : "Add another", icon: .icPlus) { editing = .add }.modifier(Rise(i: 2 + store.meds.count, from: 44 * way))
             case 3:
                 HStack(spacing: 12) {
-                    Image(systemName: router.allowed ? "checkmark" : "bell").font(.system(size: 17, weight: .bold)).foregroundStyle(router.allowed ? p.onPip : p.ink)
-                        .frame(width: 42, height: 42).background(router.allowed ? p.pip : p.card, in: .rect(cornerRadius: 14)).contentTransition(.symbolEffect(.replace))
+                    ZStack {
+                        Glyph(.icBell, size: 25).foregroundStyle(p.pipInk).opacity(router.allowed ? 0 : 1).scaleEffect(router.allowed ? 0.5 : 1)
+                        if router.allowed { Tick(size: 32) }
+                    }
+                    .frame(width: 44, height: 44).background(router.allowed ? .clear : p.card, in: .rect(cornerRadius: 15))
+                    .animation(.spring(duration: 0.35, bounce: 0.2), value: router.allowed)
                     VStack(alignment: .leading, spacing: 1) {
                         Text("Notifications").font(.ui(17, .bold)).oneLine()
                         Text(router.allowed ? "Allowed" : "To reach you on time").font(.ui(14)).foregroundStyle(p.soft).oneLine()
                     }
                     Spacer(minLength: 0)
                 }
-                .padding(10).background(p.milk, in: .rect(cornerRadius: 20)).modifier(Rise(i: 2))
+                .padding(10).background(p.milk, in: .rect(cornerRadius: 20)).modifier(Rise(i: 2, from: 44 * way))
             default: EmptyView()
             }
         }
-        .padding(.horizontal, 24).frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, alone ? 42 : 0).padding(.horizontal, 24).frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var controls: some View {
-        let layout = land || short || pad ? AnyLayout(HStackLayout(spacing: 12)) : AnyLayout(VStackLayout(spacing: 10))
+        let layout = land || short || pad ? AnyLayout(HStackLayout(spacing: 12)) : AnyLayout(VStackLayout(spacing: 6))
         return layout {
-            if land || short || pad { other }
-            Primary(step == 0 ? "Let’s set up" : step == 1 ? "That’s my day" : step == 2 ? (store.meds.isEmpty ? "Add later" : "Continue") : router.allowed ? "Open Tend" : "Turn on reminders") {
-                if step < last { go(step + 1) } else if router.allowed { finish() } else { Task { await router.askPermission() } }
+            if land || (short && !typing) || pad { other }
+            Primary(step == 0 ? (typing ? "Done" : "Let’s set up") : step == 1 ? "That’s my day" : step == 2 ? (store.meds.isEmpty ? "Add later" : "Continue") : router.allowed ? "Open Tend" : "Turn on reminders") {
+                if typing { typing = false } else if step < last { go(step + 1) } else if router.allowed { finish() } else { Task { await router.askPermission() } }
             }
-            if !land, !short, !pad { other }
+            if !land, !short, !pad, !typing { other }
         }
         .padding(.horizontal, 24).padding(.top, 16).padding(.bottom, 20)
     }
 
-    private var other: some View {
+    @ViewBuilder private var other: some View {
         let later = night && !router.allowed
-        return Quiet(step == 0 ? (short || land || pad ? "Use a backup" : "I have a backup") : later ? "Not now" : "Back") {
-            if step == 0 { restoring = true } else if later { finish() } else { go(step - 1) }
+        let row = short || land || pad
+        let title = step == 0 ? (row ? "Use a backup" : "I have a backup") : later ? "Not now" : "Back"
+        let act = { if step == 0 { restoring = true } else if later { finish() } else { go(step - 1) } }
+        if row {
+            Quiet(title, action: act)
+        } else {
+            Button(action: act) { Text(title).font(.display(17, .semibold)).foregroundStyle(p.soft).oneLine().frame(maxWidth: .infinity, minHeight: 44).contentShape(.rect) }
+                .buttonStyle(Pressable())
         }
     }
 }
@@ -282,7 +388,7 @@ private struct Preview: View {
                 Text("now").font(.ui(13)).foregroundStyle(p.soft)
             }
             if done {
-                Label("Just like that", systemImage: "checkmark").font(.ui(16, .bold)).foregroundStyle(p.pipInk).frame(minHeight: 44).padding(.leading, 6)
+                HStack(spacing: 10) { Tick(size: 24); Text("Just like that").font(.ui(16, .bold)).foregroundStyle(p.pipInk) }.frame(minHeight: 44).padding(.leading, 6)
             } else {
                 HStack(spacing: 8) {
                     ForEach(["Taken", "Snooze"], id: \.self) { t in

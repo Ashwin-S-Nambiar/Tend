@@ -29,6 +29,14 @@ struct Palette {
         eye: Color(0x0B1A2E), danger: Color(0xFF9A8A), isDark: true
     )
 
+    static func pip(_ f: Double) -> Palette {
+        var p = light
+        p.pip = light.pip.mix(with: dark.pip, by: f)
+        p.pipDeep = light.pipDeep.mix(with: dark.pipDeep, by: f)
+        p.eye = light.eye.mix(with: dark.eye, by: f)
+        return p
+    }
+
     func wash(_ s: DayScene) -> Color {
         switch s {
         case .morning: sunWash
@@ -94,7 +102,7 @@ func drawScene(_ ctx: inout GraphicsContext, _ size: CGSize, _ scene: DayScene, 
     switch scene {
     case .night:
         let d = clamp(side * 0.16, 34, 110)
-        let c = CGPoint(x: w - clamp(w * 0.14, 20, 180) - d / 2, y: clamp(h * 0.08, 14, 90) + d / 2)
+        let c = h > 480 ? CGPoint(x: w * 0.24, y: h * 0.18) : CGPoint(x: w - clamp(w * 0.14, 20, 180) - d / 2, y: clamp(h * 0.08, 14, 90) + d / 2)
         ctx.fill(moon(c, d / 2), with: .color(p.star))
     case .evening:
         let d = clamp(side * 0.3, 56, 190)
@@ -136,6 +144,24 @@ struct SceneArt: View {
     }
 }
 
+func drawSceneIcon(_ ctx: inout GraphicsContext, _ scene: DayScene, _ p: Palette) {
+    func disc(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat) -> Path { Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)) }
+    switch scene {
+    case .morning:
+        ctx.fill(disc(13, 15, 7), with: .color(p.sun))
+        ctx.stroke(Path { b in
+            b.move(to: CGPoint(x: 3, y: 21))
+            b.addQuadCurve(to: CGPoint(x: 23, y: 21), control: CGPoint(x: 13, y: 15))
+        }, with: .color(p.sun), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+    case .afternoon: ctx.fill(disc(13, 13, 9), with: .color(p.noon))
+    case .evening:
+        var c = ctx
+        c.clip(to: Path(CGRect(x: 0, y: 0, width: 26, height: 18)))
+        c.fill(disc(13, 18, 10), with: .color(p.dusk))
+    case .night: ctx.fill(disc(12, 14, 9).subtracting(disc(18, 9, 8)), with: .color(p.star))
+    }
+}
+
 struct SceneIcon: View {
     var scene: DayScene
     var size: CGFloat = 26
@@ -143,22 +169,8 @@ struct SceneIcon: View {
 
     var body: some View {
         Canvas { ctx, s in
-            let u = s.width / 26
-            ctx.scaleBy(x: u, y: u)
-            func disc(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat) -> Path { Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)) }
-            switch scene {
-            case .morning:
-                ctx.fill(disc(13, 15, 7), with: .color(p.sun))
-                ctx.stroke(Path { b in
-                    b.move(to: CGPoint(x: 3, y: 21))
-                    b.addQuadCurve(to: CGPoint(x: 23, y: 21), control: CGPoint(x: 13, y: 15))
-                }, with: .color(p.sun), style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
-            case .afternoon: ctx.fill(disc(13, 13, 9), with: .color(p.noon))
-            case .evening:
-                ctx.clip(to: Path(CGRect(x: 0, y: 0, width: 26, height: 18)))
-                ctx.fill(disc(13, 18, 10), with: .color(p.dusk))
-            case .night: ctx.fill(disc(12, 14, 9).subtracting(disc(18, 9, 8)), with: .color(p.star))
-            }
+            ctx.scaleBy(x: s.width / 26, y: s.width / 26)
+            drawSceneIcon(&ctx, scene, p)
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)

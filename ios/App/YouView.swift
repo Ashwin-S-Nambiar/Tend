@@ -57,12 +57,13 @@ struct YouView: View {
                             }
                         }
                         .animation(.smooth(duration: 0.3), value: router.allowed)
-                        toggle("Names in reminders", s.hideNames ? "Only the time shows" : "Each medicine by name", "lock", Binding(get: { !s.hideNames }, set: { v in store.settings { $0.hideNames = !v } }))
-                        toggle("Refill reminders", s.refillAlerts ? "When a supply runs low" : "Shown on Today only", "shippingbox", bind(\.refillAlerts))
-                        Button { if let u = URL(string: UIApplication.openNotificationSettingsURLString) { UIApplication.shared.open(u) } } label: { line("Sounds and banners", "In Settings", "bell.badge", chevron: true) }
+                        toggle("Names in reminders", s.hideNames ? "Only the time shows" : "Each medicine by name", .icLock, Binding(get: { !s.hideNames }, set: { v in store.settings { $0.hideNames = !v } }))
+                        toggle("Refill reminders", s.refillAlerts ? "When a supply runs low" : "Shown on Today only", .icBox, bind(\.refillAlerts))
+                        Button { if let u = URL(string: UIApplication.openNotificationSettingsURLString) { UIApplication.shared.open(u) } } label: { line("Sounds and banners", "In Settings", .icBell, chevron: true) }
                     }
                     Section {
-                        NavigationLink(value: "meals") { line("Meal & sleep times", "When you wake, eat, sleep", "sun.horizon") }
+                        NameRow()
+                        NavigationLink(value: "meals") { line("Meal & sleep times", "When you wake, eat, sleep", .icMeals) }
                         TravelRows()
                     } header: { header("Your day") }
                     Section {
@@ -70,18 +71,18 @@ struct YouView: View {
                             Text("System").tag(Theme.system)
                             Text("Light").tag(Theme.light)
                             Text("Night").tag(Theme.dark)
-                        } label: { line("Theme", s.theme == .system ? "Follows this device" : s.theme == .light ? "Always light" : "Always night", "circle.lefthalf.filled") }
+                        } label: { line("Theme", s.theme == .system ? "Follows this device" : s.theme == .light ? "Always light" : "Always night", .icTheme) }
                         .pickerStyle(.menu).tint(p.pipInk)
-                        toggle("In-app sounds", "A chime when you log", s.sound ? "speaker.wave.2" : "speaker.slash", bind(\.sound))
+                        toggle("In-app sounds", "A chime when you log", s.sound ? .icSound : .icMute, bind(\.sound))
                     } header: { header("Look and sound") }
     }
 
     @ViewBuilder private var keeping: some View {
                     Section {
-                        Button { card = true } label: { line("My medicines card", "A list for your doctor", "list.clipboard", chevron: true) }
-                        ShareLink(item: SharedText(name: "tend.ics", text: buildIcs(store.meds.active, store.routines)), preview: SharePreview("Tend, the next 30 days")) { line("Add to calendar", "The next 30 days as alerts", "calendar", chevron: true) }
-                        Button { saving = true } label: { line("Back up", "Save everything to a file", "arrow.down.doc", chevron: true) }
-                        Button { restoring = true } label: { line("Restore", "Open a Tend backup", "arrow.up.doc", chevron: true) }
+                        Button { card = true } label: { line("My medicines card", "A list for your doctor", .icCard, chevron: true) }
+                        ShareLink(item: SharedText(name: "tend.ics", text: buildIcs(store.meds.active, store.routines)), preview: SharePreview("Tend, the next 30 days")) { line("Add to calendar", "The next 30 days as alerts", .icCalendar, chevron: true) }
+                        Button { saving = true } label: { line("Back up", "Save everything to a file", .icDownload, chevron: true) }
+                        Button { restoring = true } label: { line("Restore", "Open a Tend backup", .icUpload, chevron: true) }
                     } header: { if !roomy { header("Share and keep") } }
                     Section {
                         Group {
@@ -95,31 +96,59 @@ struct YouView: View {
 
     private func header(_ t: String) -> some View { Text(t).font(.display(16, .bold)).foregroundStyle(p.soft).textCase(nil) }
 
-    private func toggle(_ title: String, _ hint: String, _ icon: String, _ on: Binding<Bool>) -> some View {
+    private func toggle(_ title: String, _ hint: String, _ icon: ImageResource, _ on: Binding<Bool>) -> some View {
         Toggle(isOn: on) { line(title, hint, icon) }.tint(p.pipDeep)
     }
 
-    private func line(_ title: String, _ hint: String, _ icon: String, chevron: Bool = false) -> some View { SettingLine(title: title, hint: hint, icon: icon, chevron: chevron) }
+    private func line(_ title: String, _ hint: String, _ icon: ImageResource, chevron: Bool = false) -> some View { SettingLine(title: title, hint: hint, icon: icon, chevron: chevron) }
 }
 
 struct SettingLine: View {
     var title: String
     var hint: String?
-    var icon: String
+    var icon: ImageResource
     var chevron = false
     @Environment(\.palette) private var p
 
     var body: some View {
         HStack(spacing: 14) {
-            Image(systemName: icon).font(.system(size: 17, weight: .medium)).foregroundStyle(p.pipInk).frame(width: 26)
+            Glyph(icon, size: 24).foregroundStyle(p.pipInk).frame(width: 26)
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).font(.ui(17, .medium)).foregroundStyle(p.ink).oneLine()
                 if let hint { Text(hint).font(.ui(14)).foregroundStyle(p.soft).oneLine() }
             }
             Spacer(minLength: 0)
-            if chevron { Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(p.soft) }
+            if chevron { Glyph(.icNext, size: 16).foregroundStyle(p.soft) }
         }
         .contentShape(.rect)
+    }
+}
+
+private struct NameRow: View {
+    @State private var name = Store.shared.settings.name
+    @FocusState private var typing: Bool
+    @Environment(\.palette) private var p
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Glyph(.icYou, size: 24).foregroundStyle(p.pipInk).frame(width: 26)
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Your name").font(.ui(17, .medium)).foregroundStyle(p.ink).oneLine()
+                Text("For the greeting").font(.ui(14)).foregroundStyle(p.soft).oneLine()
+            }
+            TextField("Add", text: $name).focused($typing).multilineTextAlignment(.trailing).font(.ui(17)).foregroundStyle(p.pipInk)
+                .textContentType(.givenName).textInputAutocapitalization(.words).submitLabel(.done).frame(minWidth: 70, minHeight: 44)
+                .accessibilityLabel("Your name")
+        }
+        .contentShape(.rect).onTapGesture { typing = true }
+        .onChange(of: typing) { if !typing { save() } }
+        .onChange(of: Store.shared.settings.name) { _, now in if !typing { name = now } }
+        .onDisappear(perform: save)
+    }
+
+    private func save() {
+        name = tidyName(name)
+        if name != Store.shared.settings.name { Store.shared.settings { $0.name = name } }
     }
 }
 
@@ -132,11 +161,11 @@ private struct TravelRows: View {
         let t = store.settings.travel
         let here = Clock.deviceZone().identifier
         Toggle(isOn: Binding(get: { t.keepHome }, set: { v in store.settings { $0.travel.mode = v ? "home" : "local" } })) {
-            SettingLine(title: "Keep home time", hint: t.keepHome ? "Doses stay on \(zoneName(t.home)) time" : "Doses follow local time", icon: "globe")
+            SettingLine(title: "Keep home time", hint: t.keepHome ? "Doses stay on \(zoneName(t.home)) time" : "Doses follow local time", icon: .icGlobe)
         }
         .tint(p.pipDeep)
         if t.keepHome {
-            Button { picking = true } label: { SettingLine(title: zoneName(t.home), hint: "Home time zone", icon: "house", chevron: true) }
+            Button { picking = true } label: { SettingLine(title: zoneName(t.home), hint: "Home time zone", icon: .icHome, chevron: true) }
                 .sheet(isPresented: $picking) { ZonePicker() }
             if t.home != here {
                 Button("Make \(zoneName(here)) home") { store.settings { $0.travel = Travel(mode: "home", home: here, seen: here) } }.foregroundStyle(p.pipInk).oneLine()
@@ -162,7 +191,7 @@ private struct ZonePicker: View {
                     HStack {
                         Text(z.replacingOccurrences(of: "_", with: " ")).oneLine()
                         Spacer()
-                        if z == store.settings.travel.home { Image(systemName: "checkmark").foregroundStyle(p.pipInk).fontWeight(.bold) }
+                        if z == store.settings.travel.home { Glyph(.icCheck, size: 22).foregroundStyle(p.pipInk) }
                     }
                     .contentShape(.rect)
                 }
@@ -171,7 +200,7 @@ private struct ZonePicker: View {
             .scrollContentBackground(.hidden).background(p.milk)
             .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search a city")
             .navigationTitle("Home time zone").navigationBarTitleDisplayMode(.inline)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark") { dismiss() } } }
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close", image: .icClose) { dismiss() } } }
         }
         .presentationDetents([.medium, .large]).modifier(Themed())
     }
@@ -193,7 +222,7 @@ struct MealTimes: View {
                 Section {
                     Toggle(isOn: Binding(get: { split }, set: { on in
                         store.settings { s in s.routines = RoutineId.allCases.map { var r = s.routine($0); r.weekend = on ? r.weekend ?? r.weekday : nil; return r } }
-                    })) { SettingLine(title: "Different on weekends", hint: "Saturday and Sunday", icon: "calendar") }.tint(p.pipDeep)
+                    })) { SettingLine(title: "Different on weekends", hint: "Saturday and Sunday", icon: .icCalendar) }.tint(p.pipDeep)
                     if split { ForEach(RoutineId.allCases) { row($0, weekend: true) } }
                 }
             }
@@ -213,6 +242,8 @@ struct MealRow: View {
     var id: RoutineId
     var weekend = false
     var hint: String?
+    var wait: Double?
+    @State private var ready = false
     @State private var store = Store.shared
     @Environment(\.palette) private var p
 
@@ -221,13 +252,27 @@ struct MealRow: View {
         let time = Binding(get: { weekend ? r.weekend ?? r.weekday : r.weekday }, set: { v in
             store.settings { $0.set(id) { if weekend { $0.weekend = v } else { $0.weekday = v } } }
         })
-        DatePicker(selection: time.asTime, displayedComponents: .hourAndMinute) {
-            HStack(spacing: 12) {
-                SceneIcon(scene: id.scene)
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(id.name).font(.ui(17, .medium)).oneLine()
-                    if let hint { Text(hint).font(.ui(13)).foregroundStyle(p.soft).oneLine() }
-                }
+        if wait == nil || ready {
+            DatePicker(selection: time.asTime, displayedComponents: .hourAndMinute) { title }
+        } else {
+            HStack {
+                title
+                Spacer(minLength: 8)
+                Text(time.asTime.wrappedValue.formatted(date: .omitted, time: .shortened)).font(.system(size: 17)).foregroundStyle(Color(.label)).padding(.horizontal, 11).frame(height: 34.5).background(Color(.tertiarySystemFill), in: .capsule)
+            }
+            .task {
+                try? await Task.sleep(for: .seconds(wait ?? 0))
+                ready = true
+            }
+        }
+    }
+
+    private var title: some View {
+        HStack(spacing: 12) {
+            SceneIcon(scene: id.scene)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(id.name).font(.ui(17, .medium)).oneLine()
+                if let hint { Text(hint).font(.ui(13)).foregroundStyle(p.soft).oneLine() }
             }
         }
     }
@@ -237,7 +282,7 @@ struct BackupFile: FileDocument {
     static let readableContentTypes = [UTType.json]
     var data = Data()
 
-    @MainActor init() { data = (try? exportBackup(Store.shared.state.book, Store.shared.routines)) ?? Data() }
+    @MainActor init() { data = (try? exportBackup(Store.shared.state.book, Store.shared.routines, name: Store.shared.settings.name)) ?? Data() }
     init(configuration: ReadConfiguration) throws { data = configuration.file.regularFileContents ?? Data() }
     func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper { FileWrapper(regularFileWithContents: data) }
 }
@@ -258,8 +303,9 @@ private struct Restoring: ViewModifier {
                 store.update { s in
                     (s.meds, s.logs) = (b.meds.byCreation, b.logs)
                     if let r = b.routines, !r.isEmpty { s.settings.routines = r }
+                    if let n = b.name { s.settings.name = tidyName(n) }
                 }
-                router.say("Backup restored") { store.update { s in (s.meds, s.logs, s.settings.routines) = (prev.meds, prev.logs, prev.settings.routines) } }
+                router.say("Backup restored") { store.update { s in (s.meds, s.logs, s.settings.routines, s.settings.name) = (prev.meds, prev.logs, prev.settings.routines, prev.settings.name) } }
                 done()
             } catch is NotABackup {
                 router.say("That file isn’t a Tend backup")
@@ -291,10 +337,10 @@ struct DoctorCard: View {
             .frame(maxWidth: .infinity).modifier(Frosted())
             .navigationTitle("My medicines").navigationSubtitle("As of \(when)").navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark") { dismiss() } }
-                ToolbarItem { Button("Copy", systemImage: "doc.on.doc") { UIPasteboard.general.string = text; Feels.success() } }
+                ToolbarItem(placement: .cancellationAction) { Button("Close", image: .icClose) { dismiss() } }
+                ToolbarItem { Button("Copy", image: .icCopy) { UIPasteboard.general.string = text; Feels.success() } }
                 ToolbarItem {
-                    Menu("Share", systemImage: "square.and.arrow.up") {
+                    Menu("Share", image: .icShare) {
                         ShareLink("As text", item: text)
                         if let image = picture(meds, when) { ShareLink("As an image", item: image, preview: SharePreview("My medicines", image: image)) }
                     }

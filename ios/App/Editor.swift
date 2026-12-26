@@ -39,7 +39,7 @@ struct Editor: View {
             page("What do you take?", 0, d.detailsProblem) { MedicineFields(d: $d, isNew: prev == nil) }
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
-                        Button("Close", systemImage: "xmark") { if d == first { dismiss() } else { leaving = true } }
+                        Button("Close", image: .icClose) { if d == first { dismiss() } else { leaving = true } }
                             .confirmationDialog("Leave without saving?", isPresented: $leaving, titleVisibility: .visible) { Button("Discard changes", role: .destructive) { dismiss() } }
                     }
                 }
@@ -67,13 +67,13 @@ struct Editor: View {
             .toolbar {
                 ToolbarItemGroup(placement: .keyboard) {
                     Spacer()
-                    Button("Done", systemImage: "checkmark") { hideKeyboard() }
+                    Button("Done", image: .icCheck) { hideKeyboard() }
                 }
             }
             .safeAreaBar(edge: .bottom) {
                 VStack(spacing: 8) {
                     if tried, let problem { Text(problem).font(.ui(15, .semibold)).foregroundStyle(p.danger).oneLine().transition(.opacity) }
-                    Primary(step == 0 ? "Schedule" : step == 1 ? "Review" : prev == nil ? "Add medicine" : "Save changes", icon: step == 2 ? "checkmark" : nil) { next(step, problem) }.frame(maxWidth: roomy ? 340 : .infinity)
+                    Primary(step == 0 ? "Schedule" : step == 1 ? "Review" : prev == nil ? "Add medicine" : "Save changes", icon: step == 2 ? .icCheck : nil) { next(step, problem) }.frame(maxWidth: roomy ? 340 : .infinity)
                 }
                 .padding(.horizontal, 20).padding(.bottom, roomy ? 20 : 8).column()
                 .opacity(typing ? 0 : 1).allowsHitTesting(!typing).accessibilityHidden(typing)
@@ -211,7 +211,7 @@ private struct MedicineFields: View {
                     )).multilineTextAlignment(.trailing)
                 }
                 TextField("Anything you want to remember", text: $d.notes, axis: .vertical).lineLimit(2...5).accessibilityLabel("Notes")
-            } label: { SettingLine(title: d.insulin ? "Concentration & notes" : "Strength & notes", hint: "Optional, from the label", icon: "text.alignleft") }
+            } label: { SettingLine(title: d.insulin ? "Concentration & notes" : "Strength & notes", hint: "Optional, from the label", icon: .icText) }
         }
         .onAppear { more = !d.strength.isEmpty || !d.strengthLabel.isEmpty || !d.notes.isEmpty }
     }
@@ -248,9 +248,9 @@ private struct MedicineFields: View {
                     .onSubmit { if parsed.understood { use(parsed) } }.accessibilityLabel("Prescription shorthand")
                 if reading { ProgressView() } else {
                     Menu {
-                        if UIImagePickerController.isSourceTypeAvailable(.camera) { Button("Take a photo", systemImage: "camera") { camera = true } }
-                        Button("Choose a photo", systemImage: "photo") { picking = true }
-                    } label: { Image(systemName: "text.viewfinder").font(.system(size: 20, weight: .medium)).foregroundStyle(p.pipInk).frame(width: 44, height: 36) }
+                        if UIImagePickerController.isSourceTypeAvailable(.camera) { Button("Take a photo", image: .icCamera) { camera = true } }
+                        Button("Choose a photo", image: .icPhoto) { picking = true }
+                    } label: { Glyph(.icScan, size: 24).foregroundStyle(p.pipInk).frame(width: 44, height: 36) }
                         .accessibilityLabel("Scan a label")
                 }
             }
@@ -356,7 +356,7 @@ private struct ScheduleFields: View {
         if d.scheduled {
             timing
             Section {
-                Toggle(isOn: $d.course.animation()) { SettingLine(title: "End after some days", hint: d.course ? "The course ends on its own" : "Optional, for a course", icon: "flag") }.tint(p.pipDeep)
+                Toggle(isOn: $d.course.animation()) { SettingLine(title: "End after some days", hint: d.course ? "The course ends on its own" : "Optional, for a course", icon: .icCalendar) }.tint(p.pipDeep)
                 if d.course {
                     count("Length", $d.courseDays, 1...365, plural(d.courseDays, "day"))
                     DatePicker("Starting", selection: $d.start.asDay, displayedComponents: .date)
@@ -435,12 +435,12 @@ private struct ScheduleFields: View {
             if !mealPlan {
                 ForEach($d.times) { $t in
                     HStack {
-                        Button("Remove this time", systemImage: "minus.circle.fill") { withAnimation { d.times.removeAll { $0.id == t.id } } }.labelStyle(.iconOnly).foregroundStyle(p.danger).buttonStyle(.plain).frame(width: 30, height: 44)
+                        Button("Remove this time", image: .icMinus) { withAnimation { d.times.removeAll { $0.id == t.id } } }.labelStyle(.iconOnly).foregroundStyle(p.danger).buttonStyle(.plain).frame(width: 30, height: 44)
                         DatePicker("Clock time", selection: $t.t.asTime, displayedComponents: .hourAndMinute)
                     }
                     if d.variable { dose("time-\(t.id)") }
                 }
-                Button("Add a clock time", systemImage: "plus") {
+                Button("Add a clock time", image: .icPlus) {
                     withAnimation { d.times.append(ClockTime(id: Int(Date.now.timeIntervalSince1970 * 1000), t: "09:00")) }
                 }
                 .foregroundStyle(p.pipInk).font(.ui(17, .semibold))
@@ -505,7 +505,7 @@ private struct ReviewFields: View {
                         Text(doseLine(med)).font(.ui(15)).foregroundStyle(p.soft).oneLine()
                     }
                     Spacer(minLength: 0)
-                    Image(systemName: "pencil").foregroundStyle(p.soft)
+                    Glyph(.icEdit, size: 20).foregroundStyle(p.soft)
                 }
                 .contentShape(.rect)
             }
@@ -516,7 +516,7 @@ private struct ReviewFields: View {
                 HStack {
                     Text(scheduleParts(med.schedule).days).font(.ui(17, .semibold)).oneLine()
                     Spacer(minLength: 0)
-                    Image(systemName: "pencil").foregroundStyle(p.soft)
+                    Glyph(.icEdit, size: 20).foregroundStyle(p.soft)
                 }
                 .contentShape(.rect)
             }
@@ -542,7 +542,7 @@ private struct ReviewFields: View {
         }
         if let unit = stockUnit {
             Section {
-                Toggle(isOn: $d.stock.animation()) { SettingLine(title: "Track what’s left", hint: "Counts down in \(unit)", icon: "shippingbox") }.tint(p.pipDeep)
+                Toggle(isOn: $d.stock.animation()) { SettingLine(title: "Track what’s left", hint: "Counts down in \(unit)", icon: .icBox) }.tint(p.pipDeep)
                 if d.stock {
                     NumberField(title: "Left now", unit: unit, value: $d.count)
                     Stepper(value: $d.refill, in: 1...60) { HStack { Text("Remind with").oneLine(); Spacer(); Text("\(plural(d.refill, "day")) left").fontWeight(.bold).oneLine() } }

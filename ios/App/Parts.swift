@@ -53,19 +53,19 @@ struct Heading: View {
 
 struct Primary: View {
     var title: String
-    var icon: String?
+    var icon: ImageResource?
     var wide = true
     var least: CGFloat?
     var action: () -> Void
     @Environment(\.palette) private var p
 
-    init(_ title: String, icon: String? = nil, wide: Bool = true, least: CGFloat? = nil, action: @escaping () -> Void) {
+    init(_ title: String, icon: ImageResource? = nil, wide: Bool = true, least: CGFloat? = nil, action: @escaping () -> Void) {
         (self.title, self.icon, self.wide, self.least, self.action) = (title, icon, wide, least, action)
     }
 
     var body: some View {
         Button(action: action) {
-            label(title, icon).foregroundStyle(p.onPip).frame(minWidth: wide ? nil : least, maxWidth: wide ? .infinity : nil, minHeight: 34).padding(.horizontal, 4)
+            label(title, icon, badge: icon == .icCheck).foregroundStyle(p.onPip).frame(minWidth: wide ? nil : least, maxWidth: wide ? .infinity : nil, minHeight: 38).padding(.horizontal, 6)
         }
         .buttonStyle(.glassProminent).buttonBorderShape(.capsule).tint(p.pipDeep)
     }
@@ -73,27 +73,28 @@ struct Primary: View {
 
 struct Quiet: View {
     var title: String
-    var icon: String?
+    var icon: ImageResource?
     var wide = true
     var least: CGFloat?
+    var tone: Color?
     var action: () -> Void
     @Environment(\.palette) private var p
 
-    init(_ title: String, icon: String? = nil, wide: Bool = true, least: CGFloat? = nil, action: @escaping () -> Void) {
-        (self.title, self.icon, self.wide, self.least, self.action) = (title, icon, wide, least, action)
+    init(_ title: String, icon: ImageResource? = nil, wide: Bool = true, least: CGFloat? = nil, tone: Color? = nil, action: @escaping () -> Void) {
+        (self.title, self.icon, self.wide, self.least, self.tone, self.action) = (title, icon, wide, least, tone, action)
     }
 
     var body: some View {
         Button(action: action) {
-            label(title, icon).foregroundStyle(p.ink).frame(minWidth: wide ? nil : least, maxWidth: wide ? .infinity : nil, minHeight: 34).padding(.horizontal, 4)
+            label(title, icon).foregroundStyle(p.pipInk).frame(minWidth: wide ? nil : least, maxWidth: wide ? .infinity : nil, minHeight: 38).padding(.horizontal, 4)
         }
-        .buttonStyle(.glass).buttonBorderShape(.capsule)
+        .buttonStyle(.glass(.regular.tint(tone ?? p.pipWash))).buttonBorderShape(.capsule)
     }
 }
 
-private func label(_ title: String, _ icon: String?) -> some View {
-    HStack(spacing: 8) {
-        if let icon { Image(systemName: icon).font(.system(size: 15, weight: .bold)) }
+private func label(_ title: String, _ icon: ImageResource?, badge: Bool = false) -> some View {
+    HStack(spacing: 9) {
+        if badge { ButtonTick() } else if let icon { Glyph(icon, size: 21) }
         Text(title).oneLine()
     }
     .font(.display(17, .bold))
@@ -131,9 +132,7 @@ struct MedRow<Trailing: View>: View {
             }
             Spacer(minLength: 0)
             if state?.logged == true {
-                Image(systemName: state == .taken ? "checkmark" : "minus").font(.system(size: 13, weight: .heavy)).foregroundStyle(p.pipInk)
-                    .frame(width: 28, height: 28).background(p.pipWash, in: .circle)
-                    .transition(.scale(scale: 0.4).combined(with: .opacity))
+                Tick(size: 28, skipped: state == .skipped).transition(.opacity)
                     .accessibilityLabel(state == .taken ? "Taken" : "Skipped")
             }
             trailing

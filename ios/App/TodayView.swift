@@ -20,7 +20,7 @@ struct TodayView: View {
             .background { if !t.night || held != nil { p.milk.ignoresSafeArea() } }
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
-                    Button("Add medicine", systemImage: "plus") { router.show(.add) }
+                    Button("Add medicine", image: .icPlus) { router.show(.add) }
                 }
             }
         }
@@ -46,7 +46,7 @@ struct TodayView: View {
             .padding(.horizontal, roomy ? 28 : 16).padding(.top, roomy ? 12 : 0).padding(.bottom, 32)
         }
         .modifier(TopInset(on: regular))
-        .page(greeting(hour(t.now)), subtitle)
+        .page(greeting(hour(t.now), name: store.settings.name), subtitle)
     }
 
     private var land: Bool { tall == .compact && !roomy }
@@ -129,10 +129,10 @@ struct TodayView: View {
     private var empty: some View {
         ScrollView {
             VStack(spacing: 14) {
-                Pip(.hello, size: 168, poke: true)
+                Pip(.hello, size: 168, poke: true).modifier(Landing(mood: .hello))
                 Text("Nothing to tend yet").font(.display(28, relativeTo: .title)).oneLine().accessibilityAddTraits(.isHeader)
                 Text("Add what you take and when, and Pip will keep the day in order.").foregroundStyle(p.soft).multilineTextAlignment(.center).frame(maxWidth: 320)
-                Primary("Add a medicine", icon: "plus", wide: false) { router.show(.add) }.padding(.top, 8)
+                Primary("Add a medicine", icon: .icPlus, wide: false) { router.show(.add) }.padding(.top, 8)
             }
             .padding(24).frame(maxWidth: .infinity).containerRelativeFrame(.vertical, alignment: .center)
         }
@@ -169,7 +169,7 @@ struct DueCard: View {
                 }
                 .padding(.top, 6)
                 Spacer(minLength: 0)
-                Pip(open.isEmpty ? .taken : overdue ? .nudge : due ? .due : .idle, size: big ? 128 : 92, poke: true)
+                Pip(open.isEmpty ? .taken : overdue ? .nudge : due ? .due : .idle, size: big ? 128 : 92, poke: true).modifier(Landing(mood: open.isEmpty ? .taken : overdue ? .nudge : due ? .due : .idle))
             }
             GlassEffectContainer {
                 VStack(spacing: 8) {
@@ -186,28 +186,28 @@ struct DueCard: View {
                         }
                     } }
                     HStack(spacing: 10) {
-                        Primary(open.isEmpty ? "Taken" : slot.isDue ? takeLabel(open.count) : "Take early", icon: "checkmark", wide: !big, least: 220) { take(slot, nil) }
+                        Primary(open.isEmpty ? "Taken" : slot.isDue ? takeLabel(open.count) : "Take early", icon: .icCheck, wide: !big, least: 220) { take(slot, nil) }
                             .disabled(open.isEmpty)
                         if big {
-                            Quiet("Snooze", wide: false) { router.act(snooze(store.state.book, slot.group, minutes: 10)) }.accessibilityLabel("Snooze for 10 minutes")
-                            Quiet("Skip", wide: false) { router.act(skip(store.state.book, open, slot.label)) }
+                            Quiet("Snooze", wide: false, tone: q.card) { router.act(snooze(store.state.book, slot.group, minutes: 10)) }.accessibilityLabel("Snooze for 10 minutes")
+                            Quiet("Skip", wide: false, tone: q.card) { router.act(skip(store.state.book, open, slot.label)) }
                         }
                         Menu {
-                            Button("Snooze 10 min", systemImage: "clock") { router.act(snooze(store.state.book, slot.group, minutes: 10)) }
-                            Button("Snooze 30 min", systemImage: "clock") { router.act(snooze(store.state.book, slot.group, minutes: 30)) }
-                            Button("Taken at another time", systemImage: "clock.arrow.circlepath") { late = true }
-                            Button("Choose medicines", systemImage: "checklist") { router.show(.dose(slot.key)) }
+                            Button("Snooze 10 min", image: .icSnooze) { router.act(snooze(store.state.book, slot.group, minutes: 10)) }
+                            Button("Snooze 30 min", image: .icSnooze) { router.act(snooze(store.state.book, slot.group, minutes: 30)) }
+                            Button("Taken at another time", image: .icLogtime) { late = true }
+                            Button("Choose medicines", image: .icList) { router.show(.dose(slot.key)) }
                             Divider()
-                            Button(open.count > 1 ? "Skip all" : "Skip", systemImage: "forward", role: .destructive) { router.act(skip(store.state.book, open, slot.label)) }
+                            Button(open.count > 1 ? "Skip all" : "Skip", image: .icSkip, role: .destructive) { router.act(skip(store.state.book, open, slot.label)) }
                         } label: {
-                            Image(systemName: "ellipsis").font(.system(size: 18, weight: .bold)).foregroundStyle(q.ink).frame(width: 26, height: 34)
+                            Glyph(.icMore, size: 22).foregroundStyle(q.pipInk).frame(width: 30, height: 38)
                         }
-                        .buttonStyle(.glass).buttonBorderShape(.circle).accessibilityLabel("More options")
+                        .buttonStyle(.glass(.regular.tint(q.card))).buttonBorderShape(.circle).accessibilityLabel("More options")
                     }
                     .padding(.top, 6)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     if behind >= 15, !open.isEmpty {
-                        Quiet("Took \(open.count == 1 ? "it" : "them") at \(fmtTime(slot.key))", icon: "clock.arrow.circlepath", wide: !big, least: 220) {
+                        Quiet("Took \(open.count == 1 ? "it" : "them") at \(fmtTime(slot.key))", icon: .icLogtime, wide: !big, least: 220, tone: q.card) {
                             router.act(takeOnTime(store.state.book, open, slot.label))
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -227,8 +227,8 @@ struct DueCard: View {
     }
 
     @ViewBuilder private func doseMenu(_ d: Dose, _ med: Medicine) -> some View {
-        Button("Taken", systemImage: "checkmark") { router.act(Tend.take(store.state.book, [d], med.name)) }
-        Button("Skip", systemImage: "forward", role: .destructive) { router.act(skip(store.state.book, [d], slot.label)) }
+        Button("Taken", image: .icCheck) { router.act(Tend.take(store.state.book, [d], med.name)) }
+        Button("Skip", image: .icSkip, role: .destructive) { router.act(skip(store.state.book, [d], slot.label)) }
     }
 
     private var meta: String {
@@ -250,7 +250,7 @@ struct AllDoneCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack { Spacer(); Pip(.done, size: 104, poke: true) }
+            HStack { Spacer(); Pip(.done, size: 104, poke: true).modifier(Landing(mood: .done)) }
             Text(t.missed.isEmpty ? "All done for now" : "Nothing due right now").font(.display(26, relativeTo: .title2)).oneLine().accessibilityAddTraits(.isHeader)
             if let next = upNext(t) { Text(next).foregroundStyle(p.soft).padding(.trailing, 72) }
         }
@@ -266,7 +266,7 @@ struct NightView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 12) {
-                Pip(.sleep, size: 184, poke: true, label: "Pip asleep")
+                Pip(.sleep, size: 184, poke: true, label: "Pip asleep").modifier(Landing(mood: .sleep))
                 Text("All done for today").font(.display(32, relativeTo: .largeTitle)).oneLine().accessibilityAddTraits(.isHeader)
                 Text("\(t.progress.done) of \(t.progress.total) logged. \(upNext(t) ?? "") Sleep well.")
                     .foregroundStyle(Palette.dark.soft).multilineTextAlignment(.center).frame(maxWidth: 330)
@@ -300,7 +300,7 @@ struct SlotRow: View {
                 }
                 Spacer(minLength: 0)
                 if slot.state == .done {
-                    Image(systemName: "checkmark").font(.system(size: 13, weight: .heavy)).foregroundStyle(p.pipInk).frame(width: 28, height: 28).background(p.pipWash, in: .circle)
+                    Tick(size: 28)
                         .accessibilityLabel("Logged")
                 } else {
                     VStack(alignment: .trailing, spacing: 1) {
@@ -373,17 +373,17 @@ struct MissedList: View {
             }
             .buttonStyle(Pressable()).accessibilityElement(children: .combine)
             HStack(spacing: 8) {
-                small("Taken on time", "checkmark") { router.act(takeOnTime(store.state.book, open, slot.label)) }.foregroundStyle(p.pipInk)
+                small("Taken on time", .icCheck) { router.act(takeOnTime(store.state.book, open, slot.label)) }.foregroundStyle(p.pipInk)
                 small("Skipped", nil) { router.act(skip(store.state.book, open, slot.label)) }.foregroundStyle(p.ink)
             }
         }
         .padding(10).background(p.card, in: .rect(cornerRadius: 24))
     }
 
-    private func small(_ title: String, _ icon: String?, _ action: @escaping () -> Void) -> some View {
+    private func small(_ title: String, _ icon: ImageResource?, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 6) {
-                if let icon { Image(systemName: icon).font(.system(size: 13, weight: .heavy)) }
+                if let icon { Glyph(icon, size: 19) }
                 Text(title).font(.display(15, .bold)).oneLine()
             }
             .frame(maxWidth: .infinity, minHeight: 40).background(p.milk, in: .capsule).contentShape(.capsule)
@@ -422,7 +422,7 @@ struct PrnCard: View {
         HStack(spacing: 8) {
             MedRow(row.med, note: note, food: false)
             Button("Take") { Router.shared.act(takePrn(Store.shared.state.book, row.med)) }
-                .font(.display(15, .bold)).buttonStyle(.glass).foregroundStyle(p.ink).disabled(st?.canTake != true).fixedSize()
+                .font(.display(15, .bold)).buttonStyle(.glass(.regular.tint(p.pipWash))).foregroundStyle(p.pipInk).disabled(st?.canTake != true).fixedSize()
                 .accessibilityLabel("Take \(row.med.name) now")
         }
         .padding(10).padding(.trailing, 2).background(p.card, in: .rect(cornerRadius: 22))
@@ -435,7 +435,7 @@ struct RefillButton: View {
 
     var body: some View {
         Button("Refill") { Router.shared.act(refill(Store.shared.state.book, med)) }
-            .font(.display(15, .bold)).buttonStyle(.glass).foregroundStyle(p.ink).fixedSize()
+            .font(.display(15, .bold)).buttonStyle(.glass(.regular.tint(p.pipWash))).foregroundStyle(p.pipInk).fixedSize()
             .accessibilityLabel("Refill \(med.name)")
     }
 }
@@ -491,7 +491,7 @@ struct TravelCard: View {
         if !t.keepHome, t.home != here.identifier, t.seen != here.identifier, let home = TimeZone(identifier: t.home) {
             let (a, b) = (zoneName(t.home), zoneName(here.identifier))
             Card {
-                Label("You’re on \(b) time", systemImage: "globe").font(.display(18, .bold)).oneLine()
+                Label("You’re on \(b) time", image: .icGlobe).font(.display(18, .bold)).oneLine()
                 Text("\(a) is \(gapText(zoneGap(home, here))) \(b). Doses now follow the clock here. If a medicine needs a steady gap, like insulin or the pill, keep \(a) time.")
                     .font(.ui(15)).foregroundStyle(p.soft)
                 HStack(spacing: 10) {

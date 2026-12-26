@@ -32,7 +32,7 @@ struct HistoryView: View {
 
     @ToolbarContentBuilder private func toolbar(_ today: String, _ period: Period, _ mine: [LogEntry]) -> some ToolbarContent {
         ToolbarItem {
-            Menu("Medicine", systemImage: router.filter.med == nil ? "line.3.horizontal.decrease" : "line.3.horizontal.decrease.circle.fill") {
+            Menu("Medicine", image: .icFilter) {
                 Picker("Medicine", selection: $router.filter.med) {
                     Text("All medicines").tag(String?.none)
                     ForEach(store.meds) { Text($0.name).tag(Optional($0.id)) }
@@ -40,7 +40,7 @@ struct HistoryView: View {
             }
         }
         ToolbarItem {
-            Menu("Share this period", systemImage: "square.and.arrow.up") {
+            Menu("Share this period", image: .icShare) {
                 ShareLink("As a spreadsheet", item: SharedText(name: "tend-\(period.from)-to-\(period.to).csv", text: historyCsv(store.meds, mine)), preview: SharePreview("Medicine history"))
                 ShareLink("As text", item: historyText(mine, period, today))
             }
@@ -119,7 +119,7 @@ private struct HistoryList: View {
                         HStack {
                             Text((0...1).contains(dayDiff(day, today)) ? relDay(day, today).capitalizedFirst : fmtDay(day, "EEEE, d MMMM")).font(.display(16, .bold)).oneLine()
                             Spacer()
-                            Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold))
+                            Glyph(.icNext, size: 15)
                         }
                         .foregroundStyle(p.soft).contentShape(.rect)
                     }
@@ -147,14 +147,14 @@ private struct HistoryList: View {
     private var stepper: some View {
         let f = router.filter
         let title = f.span == .month ? fmtDay(period.from, "MMMM yyyy") : f.back == 0 ? (f.span == .week ? "Last 7 days" : "Last 3 months") : "\(fmtDay(period.from, "d MMM")) to \(fmtDay(period.to, "d MMM"))"
-        func step(_ icon: String, _ label: String, _ by: Int) -> some View {
-            Button(label, systemImage: icon) { withAnimation(.smooth) { router.filter.back += by }; Feels.tick() }
+        func step(_ icon: ImageResource, _ label: String, _ by: Int) -> some View {
+            Button(label, image: icon) { withAnimation(.smooth) { router.filter.back += by }; Feels.tick() }
                 .labelStyle(.iconOnly).font(.system(size: 15, weight: .bold)).frame(width: 44, height: 44).contentShape(.rect).buttonStyle(.plain).foregroundStyle(p.ink)
         }
         return HStack {
-            step("chevron.left", "Earlier", 1)
+            step(.icBack, "Earlier", 1)
             Text(title).font(.display(17, .bold)).oneLine().frame(maxWidth: .infinity).contentTransition(.numericText())
-            step("chevron.right", "Later", -1).disabled(f.back == 0).opacity(f.back == 0 ? 0.25 : 1)
+            step(.icNext, "Later", -1).disabled(f.back == 0).opacity(f.back == 0 ? 0.25 : 1)
         }
     }
 
@@ -304,11 +304,11 @@ struct EntryRow: View {
         .listRowBackground(p.card)
         .listRowInsets(EdgeInsets(top: 9, leading: 12, bottom: 9, trailing: 14))
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
-            if !entry.prn, entry.status != .taken { Button("Taken", systemImage: "checkmark") { router.act(record(store.state.book, entry, .taken)) }.tint(p.pipDeep) }
+            if !entry.prn, entry.status != .taken { Button("Taken", image: .icCheck) { router.act(record(store.state.book, entry, .taken)) }.tint(p.pipDeep) }
         }
         .swipeActions(edge: .trailing) {
-            if entry.status == .taken || entry.status == .skipped { Button("Clear", systemImage: "trash", role: .destructive) { router.act(erase(store.state.book, entry)) } }
-            if !entry.prn, entry.status != .skipped { Button("Skip", systemImage: "forward") { router.act(record(store.state.book, entry, .skipped)) }.tint(p.soft) }
+            if entry.status == .taken || entry.status == .skipped { Button("Clear", image: .icTrash, role: .destructive) { router.act(erase(store.state.book, entry)) } }
+            if !entry.prn, entry.status != .skipped { Button("Skip", image: .icSkip) { router.act(record(store.state.book, entry, .skipped)) }.tint(p.soft) }
         }
         .accessibilityElement(children: .combine).accessibilityAddTraits(.isButton).accessibilityHint("Changes this entry")
     }
@@ -334,10 +334,10 @@ struct EntrySheet: View {
                 Spacer(minLength: 0)
             }
             VStack(spacing: 0) {
-                if !entry.prn, entry.status != .taken { row("Taken on time", "checkmark") { done(record(store.state.book, entry, .taken)) } }
-                row(entry.status == .taken ? "Change the time" : "Taken at another time", "clock") { late = true }
-                if !entry.prn, entry.status != .skipped { row("Skipped", "forward") { done(record(store.state.book, entry, .skipped)) } }
-                if entry.status == .taken || entry.status == .skipped { row(entry.prn ? "Remove this entry" : "Clear this entry", "trash", p.danger) { done(erase(store.state.book, entry)) } }
+                if !entry.prn, entry.status != .taken { row("Taken on time", .icCheck) { done(record(store.state.book, entry, .taken)) } }
+                row(entry.status == .taken ? "Change the time" : "Taken at another time", .icLogtime) { late = true }
+                if !entry.prn, entry.status != .skipped { row("Skipped", .icSkip) { done(record(store.state.book, entry, .skipped)) } }
+                if entry.status == .taken || entry.status == .skipped { row(entry.prn ? "Remove this entry" : "Clear this entry", .icTrash, p.danger) { done(erase(store.state.book, entry)) } }
             }
             .background(p.card, in: .rect(cornerRadius: 24))
         }
@@ -353,10 +353,10 @@ struct EntrySheet: View {
         dismiss()
     }
 
-    private func row(_ title: String, _ icon: String, _ color: Color? = nil, _ action: @escaping () -> Void) -> some View {
+    private func row(_ title: String, _ icon: ImageResource, _ color: Color? = nil, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 14) {
-                Image(systemName: icon).font(.system(size: 17, weight: .semibold)).frame(width: 24)
+                Glyph(icon, size: 23).frame(width: 24)
                 Text(title).font(.ui(17, .medium)).oneLine()
                 Spacer()
             }
@@ -404,8 +404,8 @@ struct DayPage: View {
         .navigationTitle(fmtDay(day, "EEE, d MMMM")).navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
-                Button("Previous day", systemImage: "chevron.left") { move(-1) }
-                Button("Next day", systemImage: "chevron.right") { move(1) }.disabled(day >= today)
+                Button("Previous day", image: .icBack) { move(-1) }
+                Button("Next day", image: .icNext) { move(1) }.disabled(day >= today)
             }
         }
         .id(day)

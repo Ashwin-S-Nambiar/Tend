@@ -5,12 +5,12 @@ enum Page: String, CaseIterable, Identifiable {
     case today = "Today", medicines = "Medicines", history = "History", you = "You"
     var id: String { rawValue }
 
-    var icon: String {
+    func icon(_ on: Bool) -> String {
         switch self {
-        case .today: "clock"
-        case .medicines: "pills"
-        case .history: "chart.bar"
-        case .you: "person"
+        case .today: on ? "icTodayOn" : "icToday"
+        case .medicines: on ? "icMedsOn" : "icMeds"
+        case .history: on ? "icHistoryOn" : "icHistory"
+        case .you: on ? "icYouOn" : "icYou"
         }
     }
 }
@@ -63,6 +63,9 @@ final class Router {
     var toast: Toast?
     var now = Clock.now()
     var dusk = false
+    var landed = false
+    @ObservationIgnored var stage: (rect: CGRect, mood: Mood)?
+    var stageDark = false
     var permission = UNAuthorizationStatus.notDetermined
 
     var allowed: Bool { [.authorized, .provisional, .ephemeral].contains(permission) }

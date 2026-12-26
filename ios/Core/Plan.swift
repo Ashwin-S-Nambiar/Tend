@@ -343,6 +343,12 @@ func joinNames(_ xs: [String]) -> String {
     xs.count < 2 ? xs.joined() : xs.dropLast().joined(separator: ", ") + " and " + xs.last!
 }
 
+func tidyName(_ raw: String) -> String {
+    String(raw.split(whereSeparator: \.isWhitespace).joined(separator: " ").prefix(24)).trimmingCharacters(in: .whitespaces)
+}
+
+func greeting(_ hour: Int, name: String) -> String { name.isEmpty ? greeting(hour) : "\(greeting(hour)), \(name)" }
+
 func greeting(_ hour: Int) -> String {
     switch hour {
     case ..<5: "Good night"

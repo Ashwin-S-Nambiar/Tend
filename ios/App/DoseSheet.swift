@@ -21,7 +21,7 @@ struct DoseSheet: View {
         .frame(maxWidth: roomy ? nil : .infinity, maxHeight: roomy ? nil : .infinity)
         .overlay(alignment: .topTrailing) {
             if tall == .compact {
-                Button("Close", systemImage: "xmark") { dismiss() }.labelStyle(.iconOnly).font(.system(size: 17, weight: .semibold))
+                Button("Close", image: .icClose) { dismiss() }.labelStyle(.iconOnly).font(.system(size: 17, weight: .semibold))
                     .frame(width: 44, height: 44).glassEffect(.regular.interactive(), in: .circle).padding(.top, 20).padding(.trailing, 20)
             }
         }
@@ -96,7 +96,7 @@ struct DoseSheet: View {
                         Feels.tick()
                         if on { off.insert(d.medId) } else { off.remove(d.medId) }
                     } label: {
-                        Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.system(size: 27)).foregroundStyle(on ? p.pipDeep : p.soft).contentTransition(.symbolEffect(.replace)).frame(width: 44, height: 44)
+                        Tick(on: on, size: 28).frame(width: 44, height: 44).contentShape(.rect)
                     }
                     .buttonStyle(.plain).accessibilityLabel("Include \(med.name)").accessibilityAddTraits(on ? .isSelected : [])
                 }
@@ -115,15 +115,15 @@ struct DoseSheet: View {
             let word = slot.state == .upcoming ? "Take early" : gone ? "Taken at \(fmtTime(slot.key))" : behind >= 15 ? "Taken now" : "Taken"
             GlassEffectContainer {
                 VStack(spacing: 10) {
-                    Primary(chosen.count < n ? "\(word), \(chosen.count) of \(n)" : n == 1 ? word : n == 2 ? "\(word), both" : "\(word), all \(n)", icon: "checkmark") {
+                    Primary(chosen.count < n ? "\(word), \(chosen.count) of \(n)" : n == 1 ? word : n == 2 ? "\(word), both" : "\(word), all \(n)", icon: .icCheck) {
                         finish(gone ? takeOnTime(store.state.book, chosen, slot.label) : take(store.state.book, chosen, slot.label))
                     }
                     .disabled(chosen.isEmpty)
                     if behind >= 15, !gone { Quiet("Taken at \(fmtTime(slot.key))") { finish(takeOnTime(store.state.book, chosen, slot.label)) }.disabled(chosen.isEmpty) }
                     HStack(spacing: 10) {
-                        if !gone { Quiet("Snooze") { finish(snooze(store.state.book, slot.group, minutes: 10)) }.accessibilityLabel("Snooze for 10 minutes") }
-                        Quiet("Log time") { late = true }.accessibilityLabel("Log at another time").disabled(chosen.isEmpty)
-                        Quiet("Skip") { finish(skip(store.state.book, chosen, slot.label)) }.disabled(chosen.isEmpty)
+                        if !gone { Tile("Snooze", .icSnooze) { finish(snooze(store.state.book, slot.group, minutes: 10)) }.accessibilityLabel("Snooze for 10 minutes") }
+                        Tile("Log time", .icLogtime) { late = true }.accessibilityLabel("Log at another time").disabled(chosen.isEmpty)
+                        Tile("Skip", .icSkip) { finish(skip(store.state.book, chosen, slot.label)) }.disabled(chosen.isEmpty)
                     }
                     if behind >= 60 {
                         Text("Not sure about a late dose? Check the leaflet or ask your pharmacist.").font(.ui(13)).foregroundStyle(p.soft).multilineTextAlignment(.center).padding(.top, 2)
