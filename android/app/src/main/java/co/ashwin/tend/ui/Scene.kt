@@ -63,11 +63,35 @@ fun SceneArt(scene: Scene, modifier: Modifier = Modifier, palette: Palette = Loc
     Canvas(modifier) { drawScene(scene, palette, drift) }
 }
 
-fun DrawScope.drawScene(scene: Scene, palette: Palette, drift: Float = 0f) {
+fun sceneOrb(size: Size, scene: Scene, dp: Float): Pair<Offset, Float> {
     val w = size.width
     val h = size.height
+    val min = minOf(w, h)
+    if (scene == Scene.Night) {
+        val d = (min * 0.16f).coerceIn(44 * dp, 110 * dp)
+        val right = (w * 0.14f).coerceIn(24 * dp, 180 * dp)
+        val top = (h * 0.08f).coerceIn(16 * dp, 90 * dp)
+        return (if (h > 480 * dp) Offset(w * 0.24f, h * 0.18f) else Offset(w - right - d / 2, top + d / 2)) to d / 2
+    }
+    val d = (min * 0.3f).coerceIn(56 * dp, 190 * dp)
+    val right = (w * 0.04f).coerceIn(-20 * dp, 120 * dp)
+    val y = if (scene == Scene.Evening) h * 0.76f else (-h * 0.04f).coerceIn(-24 * dp, 40 * dp) + d / 2
+    return Offset(w - right - d / 2, y) to d / 2
+}
+
+fun DrawScope.drawScene(
+    scene: Scene,
+    palette: Palette,
+    drift: Float = 0f,
+    wash: Color = palette.wash(scene),
+    rise: Float = 1f,
+    area: Size = size,
+    alpha: Float = 1f,
+) {
+    val w = area.width
+    val h = area.height
     val dp = density
-    drawRect(palette.wash(scene))
+    drawRect(wash, size = area, alpha = alpha)
     if (scene == Scene.Night) {
         val band = h * 0.42f
         clipRect(0f, 0f, w, band) {
@@ -75,34 +99,18 @@ fun DrawScope.drawScene(scene: Scene, palette: Palette, drift: Float = 0f) {
                 val ox = (copy - drift) * w
                 for ((x, y, r) in STARS) {
                     val c = Offset(ox + x / 100f * w, y / 100f * band)
-                    drawOval(palette.star, Offset(c.x - r * 0.55f * dp, c.y - r * dp), Size(r * 1.1f * dp, r * 2 * dp))
+                    drawOval(palette.star, Offset(c.x - r * 0.55f * dp, c.y - r * dp), Size(r * 1.1f * dp, r * 2 * dp), alpha)
                 }
             }
         }
     }
-    val min = minOf(w, h)
-    when (scene) {
-        Scene.Night -> {
-            val d = (min * 0.16f).coerceIn(44 * dp, 110 * dp)
-            val right = (w * 0.14f).coerceIn(24 * dp, 180 * dp)
-            val top = (h * 0.08f).coerceIn(16 * dp, 90 * dp)
-            val c = if (h > 480 * dp) Offset(w * 0.24f, h * 0.18f) else Offset(w - right - d / 2, top + d / 2)
-            val moon = Path().apply { addOval(Rect(c, d / 2)) }
-            val bite = Path().apply { addOval(Rect(c + Offset(-d * 0.3f, -d * 0.12f), d / 2 * 0.92f)) }
-            drawPath(Path.combine(PathOperation.Difference, moon, bite), palette.star)
-        }
-        Scene.Evening -> {
-            val d = (min * 0.3f).coerceIn(56 * dp, 190 * dp)
-            val right = (w * 0.04f).coerceIn(-20 * dp, 120 * dp)
-            drawCircle(palette.orb(scene), d / 2, Offset(w - right - d / 2, h * 0.76f))
-        }
-        else -> {
-            val d = (min * 0.3f).coerceIn(56 * dp, 190 * dp)
-            val right = (w * 0.04f).coerceIn(-20 * dp, 120 * dp)
-            val top = (-h * 0.04f).coerceIn(-24 * dp, 40 * dp)
-            drawCircle(palette.orb(scene), d / 2, Offset(w - right - d / 2, top + d / 2))
-        }
-    }
+    val (orb, r) = sceneOrb(area, scene, dp)
+    val c = orb + Offset(0f, (1 - rise) * h * 0.5f)
+    if (scene == Scene.Night) {
+        val moon = Path().apply { addOval(Rect(c, r)) }
+        val bite = Path().apply { addOval(Rect(c + Offset(-r * 0.6f, -r * 0.24f), r * 0.92f)) }
+        drawPath(Path.combine(PathOperation.Difference, moon, bite), palette.star, alpha)
+    } else drawCircle(palette.orb(scene), r, c, alpha)
     val hh = h * 0.34f
     val y0 = h - hh
     val sx = w / 300f
@@ -115,7 +123,7 @@ fun DrawScope.drawScene(scene: Scene, palette: Palette, drift: Float = 0f) {
         lineTo(0f, h)
         close()
     }
-    drawPath(hills, palette.hill(scene))
+    drawPath(hills, palette.hill(scene), alpha)
 }
 
 /** The small scene mark used in rows: sunrise, sun, setting sun, moon. */

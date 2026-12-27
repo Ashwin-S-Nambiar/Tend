@@ -9,10 +9,12 @@ private struct Sky: View, Animatable {
     var pos: Double
     var ground: CGFloat
     var reach: CGFloat
+    var up = 1.0
+    var launch = Palette.light.milk
 
-    var animatableData: AnimatablePair<Double, CGFloat> {
-        get { AnimatablePair(pos, ground) }
-        set { (pos, ground) = (newValue.first, newValue.second) }
+    var animatableData: AnimatablePair<AnimatablePair<Double, Double>, CGFloat> {
+        get { AnimatablePair(AnimatablePair(pos, up), ground) }
+        set { (pos, up, ground) = (newValue.first.first, newValue.first.second, newValue.second) }
     }
 
     var body: some View {
@@ -24,6 +26,7 @@ private struct Sky: View, Animatable {
             func orb(_ k: Int, _ push: Double) -> CGPoint { arc([0.24, 0.53, 0.82, 0.18][k] + push) }
             func hill(_ a: CGFloat, _ c1: (CGFloat, CGFloat), _ m: (CGFloat, CGFloat), _ c2: (CGFloat, CGFloat), _ e: CGFloat) -> Path {
                 Path { b in
+                    let ground = ground + (1 - up) * (s.height - ground + 80)
                     b.move(to: CGPoint(x: 0, y: ground + a))
                     b.addQuadCurve(to: CGPoint(x: w * m.0, y: ground + m.1), control: CGPoint(x: w * c1.0, y: ground + c1.1))
                     b.addQuadCurve(to: CGPoint(x: w, y: ground + e), control: CGPoint(x: w * c2.0, y: ground + c2.1))
@@ -33,8 +36,9 @@ private struct Sky: View, Animatable {
                 }
             }
             func paint(_ c: inout GraphicsContext, _ k: Int, _ push: Double) {
-                c.fill(Path(CGRect(origin: .zero, size: s)), with: .color(skies[k]))
-                let at = orb(k, push)
+                c.fill(Path(CGRect(origin: .zero, size: s)), with: .color(up < 1 ? launch.mix(with: skies[k], by: min(max(up * 1.2, 0), 1)) : skies[k]))
+                var at = orb(k, push)
+                at.y -= (1 - up) * (at.y + r + 20)
                 if k == 3 {
                     for (x, y, r) in stars { c.fill(disc(CGPoint(x: x * w, y: y * ground), r), with: .color(orbs[3])) }
                     c.fill(moon(at, r * 0.62), with: .color(orbs[3]))
@@ -57,7 +61,11 @@ private struct Sky: View, Animatable {
     }
 }
 
-private struct Track: View, Animatable {
+struct Track: View, Animatable {
+    static let star = Color(0x5C7FB8)
+    static func key(_ i: Int) -> String { "bead\(i)" }
+    static func spot(_ i: Int, in r: CGRect) -> CGPoint { CGPoint(x: r.minX + 25 + (r.width - 50) / 3 * CGFloat(i), y: r.midY) }
+
     var pos: Double
     @Environment(\.palette) private var p
 
@@ -67,6 +75,7 @@ private struct Track: View, Animatable {
     }
 
     var body: some View {
+        let flying = Router.shared.flying
         Canvas { ctx, s in
             let bead: CGFloat = 17, pad: CGFloat = 8, mid = s.height / 2
             let step = (s.width - bead * 2 - pad * 2) / 3
@@ -84,8 +93,8 @@ private struct Track: View, Animatable {
             let at = CGPoint(x: x(min(max(pos, 0), 3)), y: mid)
             lifted.fill(Path(ellipseIn: CGRect(x: at.x - bead, y: mid - bead, width: bead * 2, height: bead * 2)), with: .color(p.isDark ? p.night2 : .white))
             var q = p
-            if !p.isDark { q.star = Color(0x5C7FB8) }
-            for (i, scene) in [DayScene.morning, .afternoon, .evening, .night].enumerated() {
+            if !p.isDark { q.star = Self.star }
+            for (i, scene) in [DayScene.morning, .afternoon, .evening, .night].enumerated() where !flying.contains(Self.key(i)) {
                 let near = max(0, 1 - abs(pos - Double(i)))
                 let size = 17 + 5 * near
                 var c = ctx
@@ -103,11 +112,15 @@ private struct Rise: ViewModifier {
     var i: Int
     var from: CGFloat
     @State private var up = false
+    @State private var late = !Router.shared.arrived
     @Environment(\.accessibilityReduceMotion) private var reduced
 
     func body(content: Content) -> some View {
-        content.opacity(up ? 1 : 0).offset(x: up || reduced ? 0 : from)
-            .onAppear { withAnimation(.spring(duration: 0.46, bounce: 0).delay(0.06 + Double(i) * 0.035)) { up = true } }
+        content.opacity(up ? 1 : 0).offset(x: up || reduced || late ? 0 : from, y: late && !up && !reduced ? 26 : 0)
+            .onChange(of: Router.shared.arrived, initial: true) {
+                guard Router.shared.arrived, !up else { return }
+                withAnimation(.spring(duration: 0.46, bounce: 0).delay((late ? 0.28 : 0.06) + Double(i) * 0.035)) { up = true }
+            }
     }
 }
 
@@ -120,6 +133,7 @@ private struct Gone: ViewModifier {
 
 struct Welcome: View {
     @Binding var pip: CGRect
+    var juggler: Juggler
     var leaving: Bool
     var finish: () -> Void
     @State private var step = 0
@@ -151,7 +165,9 @@ struct Welcome: View {
 
     var body: some View {
         ZStack {
-            Sky(pos: pos, ground: ground > 0 ? ground : size.height * 0.5, reach: land ? size.width * 0.4 : size.width).ignoresSafeArea().accessibilityHidden(true)
+            Sky(pos: pos, ground: ground > 0 ? ground : size.height * 0.5, reach: land ? size.width * 0.4 : size.width, up: router.arrived || leaving || reduced ? 1 : 0, launch: Juggle.ground)
+                .animation(leaving ? nil : .spring(duration: 0.72, bounce: 0), value: router.arrived)
+                .modifier(Daybreak(juggler: juggler)).ignoresSafeArea().accessibilityHidden(true)
             if land {
                 HStack(spacing: 0) {
                     stage.frame(width: size.width * 0.38).padding(.bottom, 30)
@@ -180,6 +196,9 @@ struct Welcome: View {
         .restoring($restoring) { name = store.settings.name; go(2) }
         .onChange(of: night, initial: true) { router.dusk = night }
     }
+
+    private var down: Bool { !router.arrived && !leaving && !reduced }
+    private var fall: CGFloat { land ? size.height + 40 : max(300, size.height - ground + 200) }
 
     private var swipe: some Gesture {
         DragGesture(minimumDistance: 16).onChanged { g in
@@ -235,15 +254,15 @@ struct Welcome: View {
             let s = min(max(room * 0.86, 64), preview ? min(150, room - 150) : full)
             ZStack(alignment: .bottom) {
                 Pip(mood, size: full, poke: true).environment(\.palette, .light).scaleEffect(s / full).frame(width: s, height: s)
-                    .opacity(router.landed && !leaving || reduced ? 1 : 0)
+                    .opacity(router.landed && !leaving || reduced ? 1 : 0).animation(nil, value: leaving)
                     .scaleEffect(x: 2 - squash, y: squash, anchor: .bottom)
                     .rotationEffect(.degrees(reduced ? 0 : -16 * pull), anchor: .bottom)
                     .offset(y: hop)
                     .background { GeometryReader { q in Color.clear.onChange(of: q.frame(in: .global), initial: true) { _, f in
                         pip = f
-                        if !router.landed { router.stage = (f, .done) }
+                        if !router.landed, !leaving { router.stage = (f, .done) }
                     } } }
-                if preview {
+                if preview, !leaving {
                     Preview(done: tried) { withAnimation(.snappy) { tried = true }; Feels.success(); Feels.sound(.taken) }
                         .frame(maxWidth: 420).padding(.horizontal, 16).padding(.top, 8)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -252,13 +271,16 @@ struct Welcome: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
             .animation(reduced ? nil : .spring(duration: 0.46, bounce: 0), value: room)
+            .animation(.easeIn(duration: 0.2), value: leaving)
         }
         .frame(minHeight: typing ? 72 : 84)
     }
 
     private var sheet: some View {
         VStack(spacing: 0) {
-            if !alone { Track(pos: pos).padding(.horizontal, 14).padding(.top, 14).padding(.bottom, 8)
+            if !alone { Track(pos: pos)
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { router.track = $0.offsetBy(dx: 0, dy: down ? -fall : 0) }
+                .padding(.horizontal, 14).padding(.top, 14).padding(.bottom, 8)
                 .accessibilityElement().accessibilityLabel("Step \(step + 1) of \(last + 1)") }
             ScrollView {
                 ZStack(alignment: .top) {
@@ -280,8 +302,9 @@ struct Welcome: View {
         .background {
             Color.clear.glassEffect(.regular.tint(Palette.light.card.mix(with: Palette.dark.card, by: min(max(pos - 2, 0), 1)).opacity(0.72)), in: .rect(cornerRadius: 38))
         }
-        .offset(y: router.landed || leaving || reduced ? 0 : 90).opacity(router.landed || leaving || reduced ? 1 : 0)
-        .animation(.spring(duration: 0.5, bounce: 0.12), value: router.landed)
+        .geometryGroup()
+        .offset(y: down || leaving ? fall : 0)
+        .animation(leaving ? .timingCurve(0.5, 0, 0.9, 0.6, duration: 0.33).delay(0.12) : .spring(duration: 0.56, bounce: 0.1).delay(0.06), value: down || leaving)
         .padding(land ? 10 : pad ? 0 : 8)
         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { y in
             if !land { withAnimation(ground == 0 || reduced ? nil : .spring(duration: 0.46, bounce: 0)) { ground = y } }

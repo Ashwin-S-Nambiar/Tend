@@ -111,7 +111,7 @@ enum MedicineActions {
     @ViewBuilder static func menu(_ med: Medicine, delete ask: (() -> Void)? = nil) -> some View {
         Button("Edit", image: .icEdit) { Router.shared.panel = .edit(med.id) }
         Button(med.isArchived ? "Bring back" : "Archive", image: .icArchive) { archive(med) }
-        Button("Delete", image: .icTrash, role: .destructive) { ask?() ?? delete(med) }
+        Button("Delete", image: .icTrash, role: .destructive) { ask?() ?? delete(med) }.tint(.red)
     }
 }
 

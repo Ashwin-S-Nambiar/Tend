@@ -115,7 +115,7 @@ internal fun Portal(raise: Boolean = true, content: @Composable () -> Unit) {
 private fun rubber(dy: Float) = -sqrt(-dy) * 2
 
 /**
- * The one sheet. On phones it rises from the bottom on the drawer curve, follows the finger 1:1
+ * The one sheet. On phones it rises from the bottom on a spring, follows the finger 1:1
  * downward and rubber-bands upward, closes past 30% or on a flick, and the back gesture previews
  * the close. From tablets up it is a centred dialog that rises 12dp from 0.97 scale. Reduced
  * motion turns all of it into fades.
@@ -170,8 +170,8 @@ private fun SheetFrame(
     // With detents, the sheet can rest at half height; rest is that resting offset.
     var rest by remember { mutableFloatStateOf(0f) }
 
-    val openSpec: AnimationSpec<Float> = tween(380, easing = Drawer)
-    val closeSpec: AnimationSpec<Float> = tween(200, easing = EaseOut)
+    var fling by remember { mutableFloatStateOf(0f) }
+    val openSpec: AnimationSpec<Float> = spring(1f, 330f, 0.5f)
 
     suspend fun settle(velocity: Float) {
         val h = height.toFloat()
@@ -191,6 +191,7 @@ private fun SheetFrame(
                 else -> 0f
             }
             if (target >= h) {
+                fling = velocity
                 requestClose()
             } else {
                 rest = target
@@ -198,7 +199,10 @@ private fun SheetFrame(
             }
             return
         }
-        if (flickDown || d > h * 0.3f) requestClose()
+        if (flickDown || d > h * 0.3f) {
+            fling = velocity.coerceAtLeast(0f)
+            requestClose()
+        }
         else offset.animateTo(0f, spring(1f, 500f), velocity)
     }
 
@@ -218,7 +222,7 @@ private fun SheetFrame(
         } else {
             focusManager.clearFocus(force = true)
             if (wide || reduced) fade.animateTo(0f, tween(160, easing = EaseOut))
-            else offset.animateTo(height.toFloat(), closeSpec)
+            else offset.animateTo(height.toFloat(), spring(1f, 420f, height * 0.01f), fling)
             finished()
         }
     }

@@ -141,6 +141,10 @@ import co.ashwin.tend.ui.Chrome
 import co.ashwin.tend.ui.Dark
 import co.ashwin.tend.ui.Drawer
 import co.ashwin.tend.ui.EaseOut
+import co.ashwin.tend.ui.Juggler
+import co.ashwin.tend.ui.NightBead
+import co.ashwin.tend.ui.daybreak
+import co.ashwin.tend.ui.daylight
 import co.ashwin.tend.ui.Ic
 import co.ashwin.tend.ui.Icon
 import co.ashwin.tend.ui.Kind
@@ -160,6 +164,10 @@ import co.ashwin.tend.ui.display
 import co.ashwin.tend.ui.rememberStored
 import co.ashwin.tend.ui.tap
 import co.ashwin.tend.ui.toast
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.graphics.GraphicsLayerScope
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
@@ -179,11 +187,12 @@ private val STARS = listOf(
     Triple(0.68f, 0.44f, 1.1f), Triple(0.8f, 0.2f, 1.6f), Triple(0.92f, 0.52f, 1f), Triple(0.14f, 0.74f, 1f), Triple(0.88f, 0.76f, 1.2f),
 )
 
-private fun DrawScope.scene(k: Int, push: Float, ground: Float, reach: Float) {
+private fun DrawScope.scene(k: Int, push: Float, floor: Float, reach: Float, up: Float = 1f, launch: Color = SKY[0]) {
     val w = size.width
-    drawRect(SKY[k])
-    val r = orbSize(ground, reach)
-    val c = orbAt(k, push, ground, reach)
+    drawRect(if (up < 1f) lerp(launch, SKY[k], (up * 1.2f).coerceIn(0f, 1f)) else SKY[k])
+    val r = orbSize(floor, reach)
+    val c = orbAt(k, push, floor, reach).let { it.copy(y = it.y - (1 - up) * (it.y + r + 20 * density)) }
+    val ground = floor + (1 - up) * (size.height - floor + 80 * density)
     if (k == LAST) {
         for ((x, y, s) in STARS) drawCircle(ORB[k], s * density, Offset(x * w, y * ground))
         val d = r * 0.62f
@@ -214,11 +223,11 @@ private fun DrawScope.orbAt(k: Int, push: Float, ground: Float, reach: Float): O
     return Offset(reach / 2 - cos(t) * minOf(reach * 0.36f, 260 * density), ground - sin(t) * ground * 0.74f)
 }
 
-private fun DrawScope.sky(pos: Float, ground: Float, reach: Float) {
+private fun DrawScope.sky(pos: Float, ground: Float, reach: Float, up: Float, launch: Color) {
     val at = pos.coerceIn(0f, LAST.toFloat())
     val i = at.toInt().coerceAtMost(LAST - 1)
     val f = at - i
-    scene(i, f * 0.1f, ground, reach)
+    scene(i, f * 0.1f, ground, reach, up, launch)
     if (f < 0.001f) return
     val c = orbAt(i, f * 0.1f, ground, reach)
     val r = orbSize(ground, reach)
@@ -233,7 +242,7 @@ private fun DrawScope.sky(pos: Float, ground: Float, reach: Float) {
 private fun Track(pos: () -> Float, modifier: Modifier = Modifier) {
     val p = LocalPalette.current
     val tones = listOf(p.sun, p.noon, p.dusk)
-    val marks = if (p.dark) p else p.copy(star = Color(0xFF5C7FB8))
+    val marks = if (p.dark) p else p.copy(star = NightBead)
     BoxWithConstraints(modifier.fillMaxWidth().height(46.dp)) {
         val bead = 34.dp
         val step = (maxWidth - bead - 16.dp) / LAST
@@ -255,6 +264,7 @@ private fun Track(pos: () -> Float, modifier: Modifier = Modifier) {
         )
         Canvas(Modifier.fillMaxSize()) {
             Scene.entries.forEachIndexed { i, s ->
+                if ("bead$i" in Stage.flying) return@forEachIndexed
                 val near = (1f - abs(pos() - i)).coerceAtLeast(0f)
                 val side = (17 + 5 * near).dp.toPx()
                 translate((25.dp + step * i).toPx() - side / 2, size.height / 2 - side / 2) {
@@ -271,15 +281,17 @@ private fun Palette.faint() = copy(sun = sun.copy(alpha = 0.4f), noon = noon.cop
 private fun Rise(i: Int, from: Dp = 0.dp, content: @Composable () -> Unit) {
     val reduced = LocalReducedMotion.current
     val v = remember { Animatable(if (reduced) 1f else 0f) }
+    val late = remember { !Stage.arrived }
     LaunchedEffect(Unit) {
-        delay(60L + i * 35L)
+        if (late) snapshotFlow { Stage.arrived }.first { it }
+        delay((if (late) 280L else 60L) + i * 35L)
         v.animateTo(1f, spring(1f, 190f))
     }
-    Box(Modifier.fillMaxWidth().graphicsLayer { alpha = v.value; translationX = (1 - v.value) * from.toPx() }) { content() }
+    Box(Modifier.fillMaxWidth().graphicsLayer { alpha = v.value; if (!reduced) { if (late) translationY = (1 - v.value) * 26.dp.toPx() else translationX = (1 - v.value) * from.toPx() } }) { content() }
 }
 
 @Composable
-fun WelcomeScreen(finish: () -> Unit) {
+fun WelcomeScreen(juggler: Juggler, leaving: Boolean, launch: Color, finish: () -> Unit) {
     var editor by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf(false) }
     if (editing) MedicineEdit(editor) { editing = false }
@@ -372,9 +384,9 @@ fun WelcomeScreen(finish: () -> Unit) {
             Pip(
                 mood,
                 Modifier
-                    .onGloballyPositioned { Stage.welcome = Rect(it.positionInRoot(), it.size.toSize()) }
+                    .onGloballyPositioned { Stage.welcome = it }
                     .graphicsLayer {
-                        alpha = if (Stage.landed || reduced) 1f else 0f
+                        alpha = if (Stage.landed && !leaving || reduced) 1f else 0f
                         translationY = hop.value * density
                         scaleX = 2f - squash.value
                         scaleY = squash.value
@@ -386,7 +398,7 @@ fun WelcomeScreen(finish: () -> Unit) {
                 palette = Light,
             )
             if (room > 230.dp && l.mode != Mode.Land) AnimatedVisibility(
-                step == LAST,
+                step == LAST && !leaving,
                 Modifier.align(Alignment.TopCenter).padding(horizontal = 16.dp).padding(top = 8.dp),
                 enter = if (reduced) fadeIn() else slideInVertically(spring(0.72f, 260f)) { -it * 2 } + fadeIn(tween(160)),
                 exit = if (reduced) fadeOut() else slideOutVertically(tween(180)) { -it } + fadeOut(tween(140)),
@@ -532,26 +544,46 @@ fun WelcomeScreen(finish: () -> Unit) {
         CompositionLocalProvider(LocalPalette provides if (step == LAST) Dark else Light) {
             Track(
                 { pos.value },
-                Modifier.padding(horizontal = 14.dp).padding(top = 12.dp, bottom = 8.dp)
+                Modifier.padding(horizontal = 14.dp).padding(top = 12.dp, bottom = 8.dp).onGloballyPositioned { Stage.track = it }
                     .semantics(mergeDescendants = true) { contentDescription = "Step ${step + 1} of ${LAST + 1}"; liveRegion = LiveRegionMode.Polite },
             )
         }
     }
 
-    val rise by animateFloatAsState(if (Stage.landed || reduced) 1f else 0f, spring(0.88f, 158f), label = "rise")
+    val up = remember { Animatable(if (Stage.arrived || reduced) 1f else 0f) }
+    val rise = remember { Animatable(if (Stage.arrived || reduced) 0f else 1f) }
+    var tall by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) {
+        if (up.value == 1f) return@LaunchedEffect
+        snapshotFlow { Stage.arrived }.first { it }
+        launch { up.animateTo(1f, spring(1f, 76f)) }
+        delay(60)
+        rise.animateTo(0f, spring(0.9f, 126f))
+    }
+    LaunchedEffect(leaving) {
+        if (!leaving || reduced) return@LaunchedEffect
+        delay(120)
+        rise.animateTo(1f, tween(330, easing = CubicBezierEasing(0.5f, 0f, 0.9f, 0.6f)))
+    }
+    fun GraphicsLayerScope.fall() {
+        Stage.fall = rise.value * (if (l.mode == Mode.Land) tall.toFloat() else tall - ground + 60.dp.toPx())
+        translationY = Stage.fall
+    }
     val sky = rememberLayerBackdrop()
     val shape = RoundedCornerShape(38.dp)
     val card = Modifier.glass(shape, blur = 22.dp, bend = 24.dp, shade = 0.16f) { lerp(Light.card, Dark.card, (pos.value - 2f).coerceIn(0f, 1f)).copy(alpha = 0.84f) }.clip(shape)
 
     CompositionLocalProvider(LocalGlass provides sky) {
     Box(
-        Modifier.fillMaxSize().onSizeChanged { width = it.width.coerceAtLeast(1) }
+        Modifier.fillMaxSize().onSizeChanged { width = it.width.coerceAtLeast(1); tall = it.height }
             .draggable(drag, Orientation.Horizontal, onDragStopped = { v ->
                 val far = pull.value - v / width * 0.15f
                 go(if (far > 0.24f) step + 1 else if (far < -0.24f) step - 1 else step)
             }),
     ) {
-        Canvas(Modifier.fillMaxSize().layerBackdrop(sky)) { sky(pos.value, if (ground > 0f) ground else size.height * 0.5f, if (l.mode == Mode.Land) size.width * 0.4f else size.width) }
+        Canvas(Modifier.fillMaxSize().daybreak(juggler).layerBackdrop(sky)) {
+            daylight(juggler) { sky(pos.value, if (ground > 0f) ground else size.height * 0.5f, if (l.mode == Mode.Land) size.width * 0.4f else size.width, up.value, launch) }
+        }
         val sides = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
         val topInset = WindowInsets.safeDrawing.only(WindowInsetsSides.Top)
         val bottomInset = WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)
@@ -559,7 +591,7 @@ fun WelcomeScreen(finish: () -> Unit) {
         if (l.mode == Mode.Land) Row(Modifier.fillMaxSize()) {
             stage(Modifier.weight(0.4f).fillMaxHeight().windowInsetsPadding(sides.only(WindowInsetsSides.Left)).padding(bottom = 36.dp).onGloballyPositioned { ground = it.boundsInRoot().bottom })
             Column(
-                Modifier.weight(0.6f).fillMaxHeight().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Right + WindowInsetsSides.Vertical)).padding(8.dp).then(card),
+                Modifier.weight(0.6f).fillMaxHeight().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Right + WindowInsetsSides.Vertical)).padding(8.dp).graphicsLayer { fall() }.then(card),
             ) {
                 if (!alone) progress()
                 steps(Modifier.weight(1f).fillMaxWidth())
@@ -573,7 +605,7 @@ fun WelcomeScreen(finish: () -> Unit) {
                     .then(if (l.phone) Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(bottom = if (nav > 32.dp) nav + 8.dp else 8.dp) else Modifier.windowInsetsPadding(bottomInset).padding(bottom = 32.dp).widthIn(max = 520.dp).fillMaxWidth())
                     .heightIn(max = (l.heightDp - if (l.heightDp < 700) 116 else 190).dp)
                     .onGloballyPositioned { ground = it.positionInRoot().y }
-                    .graphicsLayer { translationY = (1f - rise) * 90.dp.toPx(); alpha = rise.coerceIn(0f, 1f) }
+                    .graphicsLayer { fall() }
                     .then(card)
                     .padding(bottom = 6.dp),
             ) {
@@ -663,7 +695,7 @@ private fun Permission(icon: Ic, title: String, hint: String, done: Boolean, onC
             Line(title, body(16, 700, 1.25f, p.ink))
             Line(hint, body(13, 400, 1.35f, p.soft))
         }
-        if (!done) Btn("Allow", small = true, background = p.card, label = "Allow $title") { onClick() }
+        if (!done) Btn("Allow", kind = Kind.Ghost, small = true, background = p.card, label = "Allow $title") { onClick() }
     }
 }
 

@@ -31,7 +31,7 @@ class MainActivity : ComponentActivity() {
         // Our own splash draws the same frame, so the system one leaves at once with no fade.
         system.setOnExitAnimationListener { it.remove() }
         splash = savedInstanceState == null
-        Stage.landed = !splash
+        if (splash) Stage.hold() else Stage.settle()
         reduced = reducedMotion(this)
         use24h = DateFormat.is24HourFormat(this)
         if (intent?.data?.host == "debug") Sample.run(this, intent?.data?.lastPathSegment)

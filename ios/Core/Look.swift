@@ -85,9 +85,20 @@ extension View {
     func oneLine(_ scale: CGFloat = 0.75) -> some View { lineLimit(1).minimumScaleFactor(scale).fixedSize(horizontal: false, vertical: true).dynamicTypeSize(...DynamicTypeSize.xxLarge) }
 }
 
-func drawScene(_ ctx: inout GraphicsContext, _ size: CGSize, _ scene: DayScene, _ p: Palette, drift: Double = 0) {
+func sceneOrb(_ size: CGSize, _ scene: DayScene) -> (center: CGPoint, radius: CGFloat) {
+    let (w, h) = (size.width, size.height), side = min(w, h)
+    func clamp(_ v: CGFloat, _ lo: CGFloat, _ hi: CGFloat) -> CGFloat { min(max(v, lo), hi) }
+    if scene == .night {
+        let r = clamp(side * 0.16, 34, 110) / 2
+        return (h > 480 ? CGPoint(x: w * 0.24, y: h * 0.18) : CGPoint(x: w - clamp(w * 0.14, 20, 180) - r, y: clamp(h * 0.08, 14, 90) + r), r)
+    }
+    let r = clamp(side * 0.3, 56, 190) / 2
+    return (CGPoint(x: w - clamp(w * 0.04, -20, 120) - r, y: scene == .evening ? h * 0.76 : clamp(-h * 0.04, -24, 40) + r), r)
+}
+
+func drawScene(_ ctx: inout GraphicsContext, _ size: CGSize, _ scene: DayScene, _ p: Palette, drift: Double = 0, wash: Color? = nil, rise: Double = 1) {
     let (w, h) = (size.width, size.height)
-    ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(p.wash(scene)))
+    ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(wash ?? p.wash(scene)))
     if scene == .night {
         let stars: [(Double, Double, Double)] = [(8, 22, 1.2), (22, 58, 0.9), (34, 14, 1), (47, 40, 0.8), (58, 70, 1.1), (66, 18, 0.9), (79, 52, 1.2), (91, 30, 0.8), (14, 82, 0.8), (72, 86, 0.9)]
         for copy in 0...1 {
@@ -97,21 +108,9 @@ func drawScene(_ ctx: inout GraphicsContext, _ size: CGSize, _ scene: DayScene, 
             }
         }
     }
-    func clamp(_ v: CGFloat, _ lo: CGFloat, _ hi: CGFloat) -> CGFloat { min(max(v, lo), hi) }
-    let side = min(w, h)
-    switch scene {
-    case .night:
-        let d = clamp(side * 0.16, 34, 110)
-        let c = h > 480 ? CGPoint(x: w * 0.24, y: h * 0.18) : CGPoint(x: w - clamp(w * 0.14, 20, 180) - d / 2, y: clamp(h * 0.08, 14, 90) + d / 2)
-        ctx.fill(moon(c, d / 2), with: .color(p.star))
-    case .evening:
-        let d = clamp(side * 0.3, 56, 190)
-        let cy = h * 0.76
-        ctx.fill(Path(ellipseIn: CGRect(x: w - clamp(w * 0.04, -20, 120) - d, y: cy - d / 2, width: d, height: d)), with: .color(p.orb(scene)))
-    default:
-        let d = clamp(side * 0.3, 56, 190)
-        ctx.fill(Path(ellipseIn: CGRect(x: w - clamp(w * 0.04, -20, 120) - d, y: clamp(-h * 0.04, -24, 40), width: d, height: d)), with: .color(p.orb(scene)))
-    }
+    let orb = sceneOrb(size, scene)
+    let c = CGPoint(x: orb.center.x, y: orb.center.y + (1 - rise) * h * 0.5)
+    ctx.fill(scene == .night ? moon(c, orb.radius) : Path(ellipseIn: CGRect(x: c.x - orb.radius, y: c.y - orb.radius, width: orb.radius * 2, height: orb.radius * 2)), with: .color(p.orb(scene)))
     let hh = h * 0.34, y0 = h - hh, sx = w / 300, sy = hh / 80
     ctx.fill(Path { b in
         b.move(to: CGPoint(x: 0, y: y0 + 46 * sy))

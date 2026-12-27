@@ -1,6 +1,5 @@
 package co.ashwin.tend.ui
 
-import androidx.compose.ui.geometry.Rect
 import co.ashwin.tend.ui.screens.rememberToday
 import co.ashwin.tend.ui.screens.act
 import co.ashwin.tend.core.fmtTime
@@ -27,6 +26,13 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.core.SeekableTransitionState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.rememberTransition
+import androidx.compose.ui.unit.IntOffset
+import kotlin.math.roundToInt
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -78,10 +84,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.platform.LocalDensity
@@ -113,7 +117,6 @@ import co.ashwin.tend.ui.screens.TodayPanel
 import co.ashwin.tend.ui.screens.TodayScreen
 import co.ashwin.tend.ui.screens.WelcomeScreen
 import co.ashwin.tend.ui.screens.YouScreen
-import kotlin.math.hypot
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -155,6 +158,7 @@ fun isDark(): Boolean {
 fun TendRoot(reduced: Boolean, splash: Boolean, onSplashDone: () -> Unit, setBars: (light: Boolean) -> Unit) {
     val s = rememberStored()
     val dark = isDark()
+    val ground = if (isSystemInDarkTheme()) Dark.milk else Light.milk
     val overlays = remember { Overlays() }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val density = LocalDensity.current
@@ -162,18 +166,38 @@ fun TendRoot(reduced: Boolean, splash: Boolean, onSplashDone: () -> Unit, setBar
         // Onboarding stays until it is finished or dismissed, even after its first medicine is added.
         val welcome = !s.settings.onboarded
         var leaving by remember { mutableStateOf(false) }
-        var carry by remember { mutableStateOf(false) }
-        val iris = remember { Animatable(0f) }
+        val juggler = remember { Juggler().apply { if (splash) ready(welcome) } }
+        val fade = remember { Animatable(1f) }
+        LaunchedEffect(Unit) {
+            if (!splash) return@LaunchedEffect
+            juggler.calm()
+            if (reduced) {
+                Stage.settle()
+                fade.animateTo(0f, tween(200, easing = EaseOut))
+                juggler.end()
+            } else {
+                juggler.cue(if (welcome) Act.First else Act.Back)
+                juggler.play()
+            }
+            onSplashDone()
+        }
         LaunchedEffect(leaving) {
             if (!leaving) return@LaunchedEffect
-            iris.snapTo(0f)
-            carry = !reduced
-            iris.animateTo(1f, tween(if (reduced) 220 else 620, easing = if (reduced) EaseOut else Glide))
+            if (reduced) {
+                fade.snapTo(1f)
+                fade.animateTo(0f, tween(220, easing = EaseOut))
+            } else juggler.play()
             leaving = false
         }
         // The night sky takes the tab bar, rail and side pane with it, so no light strip sits under it.
         val palette = animatePalette(if (dark || (Chrome.bleed && !welcome)) Dark else Light)
-        setBars(if (welcome || leaving) !Chrome.welcomeNight else !dark && !Chrome.bleed)
+        setBars(
+            when {
+                !Stage.arrived && !leaving -> ground == Light.milk
+                welcome || !Stage.arrived -> !Chrome.welcomeNight
+                else -> !dark && !Chrome.bleed
+            },
+        )
         TendTheme(palette, reduced) {
             CompositionLocalProvider(
                 LocalLayout provides layout,
@@ -192,24 +216,12 @@ fun TendRoot(reduced: Boolean, splash: Boolean, onSplashDone: () -> Unit, setBar
                                 .drawWithContent { if (!welcome) drawContent() },
                         ) { Shell(layout) }
                         if (welcome || leaving) Box(
-                            Modifier.fillMaxSize()
-                                .graphicsLayer {
-                                    compositingStrategy = CompositingStrategy.Offscreen
-                                    if (reduced && leaving) alpha = 1f - iris.value
-                                }
-                                .drawWithContent {
-                                    drawContent()
-                                    if (leaving && !reduced) {
-                                        val c = Stage.welcome?.center ?: center
-                                        val far = hypot(maxOf(c.x, size.width - c.x), maxOf(c.y, size.height - c.y))
-                                        drawCircle(Color.Black, far * iris.value, c, blendMode = BlendMode.Clear)
-                                    }
-                                },
+                            Modifier.fillMaxSize().graphicsLayer { if (reduced && leaving) alpha = fade.value },
                         ) {
-                            WelcomeScreen {
+                            WelcomeScreen(juggler, leaving, ground) {
                                 Feels.haptic(Haptic.Success)
                                 Feels.sound(Sound.Taken)
-                                if (!reduced) Stage.landed = false
+                                if (!reduced) juggler.cue(Act.Home)
                                 leaving = true
                                 Repo.settings { it.copy(onboarded = true) }
                             }
@@ -224,8 +236,7 @@ fun TendRoot(reduced: Boolean, splash: Boolean, onSplashDone: () -> Unit, setBar
                         else Modifier.align(Alignment.BottomCenter)
                             .padding(bottom = Chrome.foot + 8.dp),
                     ) { CompositionLocalProvider(LocalGlass provides page) { ToastHost() } }
-                    if (carry) Carry(remember { Stage.welcome ?: Rect.Zero }) { Stage.landed = true; carry = false }
-                    if (splash) Splash(dark && !welcome, welcome, onSplashDone)
+                    if (juggler.on) Juggle(juggler, ground) { if (reduced && !leaving) fade.value else 1f }
                 }
             }
         }
@@ -237,20 +248,6 @@ private fun Shell(layout: Layout) {
     val p = LocalPalette.current
     val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val scope = rememberCoroutineScope()
-    val back = remember { Animatable(0f) }
-    val density = LocalDensity.current
-    // The system back gesture previews the pop: the screen eases right and shrinks a little.
-    PredictiveBackHandler(enabled = Nav.canPop && Nav.over == null) { progress ->
-        try {
-            progress.collect { back.snapTo(it.progress) }
-            Nav.pop()
-            back.snapTo(0f)
-        } catch (e: CancellationException) {
-            scope.launch { back.animateTo(0f, tween(200, easing = EaseOut)) }
-            throw e
-        }
-    }
     val behind = rememberLayerBackdrop()
     val lift = if (bottomInset > 32.dp) bottomInset + 8.dp else maxOf(bottomInset, 14.dp)
     val due = dueNow()
@@ -264,12 +261,7 @@ private fun Shell(layout: Layout) {
                 Box(
                     Modifier
                         .fillMaxSize()
-                        .then(if (!layout.phone) Modifier.padding(bottom = bottomInset) else Modifier)
-                        .graphicsLayer {
-                            translationX = back.value * with(density) { 48.dp.toPx() }
-                            val sc = 1f - 0.04f * back.value
-                            scaleX = sc; scaleY = sc
-                        },
+                        .then(if (!layout.phone) Modifier.padding(bottom = bottomInset) else Modifier),
                 ) {
                     CompositionLocalProvider(LocalBottom provides if (layout.phone) foot + 28.dp else if (nudge) 104.dp else 32.dp) { Screens(layout, top) }
                     if (!Chrome.bleed) Box(
@@ -306,38 +298,84 @@ private fun Shell(layout: Layout) {
     }
 }
 
+private const val Span = 400
+private val Travel = spring(1f, 330f, 0.0005f)
+private val Along = tween<IntOffset>(Span, easing = LinearEasing)
+
 @Composable
 private fun Screens(layout: Layout, top: Dp) {
     val reduced = LocalReducedMotion.current
+    val p = LocalPalette.current
+    val density = LocalDensity.current
+    val glide = with(density) { 28.dp.roundToPx() }
     val route = Nav.current
-    // On wide screens the Medicines and History lists stay put while their detail changes beside them.
-    val key: Any = if (layout.split) when (route) {
+    val stage = remember { SeekableTransitionState(route) }
+    val shown = rememberTransition(stage, label = "screens")
+    val scope = rememberCoroutineScope()
+    fun place(r: Route): Any = if (layout.split) when (r) {
         is Route.Medicine -> Route.Medicines
         is Route.Day -> Route.History
-        else -> route
-    } else route
-    AnimatedContent(
-        key to route,
+        else -> r
+    } else r
+    LaunchedEffect(route) {
+        if (stage.currentState != route || stage.targetState != route) stage.animateTo(route, Travel)
+    }
+    PredictiveBackHandler(enabled = Nav.canPop && Nav.over == null) { progress ->
+        val under = Nav.beneath
+        try {
+            progress.collect { if (under != null) stage.seekTo(it.progress.coerceIn(0f, 1f), under) }
+            Nav.pop()
+        } catch (e: CancellationException) {
+            scope.launch { stage.animateTo(Nav.current, Travel) }
+            throw e
+        }
+    }
+    shown.AnimatedContent(
         transitionSpec = {
-            val dir = Nav.direction
+            val from = initialState
+            val to = targetState
+            val deeper = Nav.depth(to) - Nav.depth(from)
+            fun drift(way: Int) = (slideInHorizontally(Along) { glide * way } + fadeIn(tween(Span * 6 / 10, easing = LinearEasing))) togetherWith
+                (slideOutHorizontally(Along) { -glide * way } + fadeOut(tween(Span / 2, easing = LinearEasing)))
             val move = when {
-                reduced || dir == 0 -> fadeIn(tween(180)) togetherWith fadeOut(tween(120))
-                else -> (slideInHorizontally(tween(320, easing = Drawer)) { it * dir / 3 } + fadeIn(tween(220))) togetherWith
-                    (slideOutHorizontally(tween(260, easing = Drawer)) { -it * dir / 6 } + fadeOut(tween(160)))
+                reduced -> fadeIn(tween(Span, easing = LinearEasing)) togetherWith fadeOut(tween(Span / 2, easing = LinearEasing))
+                from.tab != to.tab -> drift(if (to.tab.ordinal > from.tab.ordinal) 1 else -1)
+                from is Route.Day && to is Route.Day -> drift(if (to.date > from.date) 1 else -1)
+                deeper < 0 -> slideInHorizontally(Along) { -(it * 0.3f).roundToInt() } togetherWith slideOutHorizontally(Along) { it }
+                else -> slideInHorizontally(Along) { it } togetherWith slideOutHorizontally(Along) { -(it * 0.3f).roundToInt() }
             }
-            move using null
+            move.apply { targetContentZIndex = Nav.depth(to).toFloat() } using null
         },
-        contentKey = { it.first },
-        label = "screens",
-    ) { (_, r) ->
-        when (r) {
-            Route.Today -> TodayScreen(top)
-            Route.Medicines -> if (layout.split) MedicinesSplit(null, top) else MedicinesScreen(top)
-            is Route.Medicine -> if (layout.split) MedicinesSplit(r.id, top) else MedicineDetail(r.id, top)
-            Route.History -> if (layout.split) HistorySplit(null, top) else HistoryScreen(top)
-            is Route.Day -> if (layout.split) HistorySplit(r.date, top) else DayView(r.date, top, page = true)
-            Route.You -> YouScreen(top)
-            Route.MealTimes -> MealTimesScreen(top)
+        contentKey = ::place,
+    ) { r ->
+        val deep = Nav.depth(r) > 0
+        val cover by transition.animateFloat({ tween(Span, easing = LinearEasing) }, label = "cover") { if (it == EnterExitState.Visible) 0f else 1f }
+        val under = !deep && shown.currentState.tab == shown.targetState.tab && !reduced
+        Box(
+            Modifier.fillMaxSize()
+                .then(if (deep) Modifier.background(p.milk) else Modifier)
+                .drawWithContent {
+                    drawContent()
+                    if (under) drawRect(p.scrim, alpha = 0.35f * cover)
+                    if (deep && cover in 0.001f..0.999f) {
+                        val w = 24.dp.toPx()
+                        drawRect(
+                            androidx.compose.ui.graphics.Brush.horizontalGradient(0f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.08f), startX = -w, endX = 0f),
+                            topLeft = androidx.compose.ui.geometry.Offset(-w, 0f),
+                            size = androidx.compose.ui.geometry.Size(w, size.height),
+                        )
+                    }
+                },
+        ) {
+            when (r) {
+                Route.Today -> TodayScreen(top)
+                Route.Medicines -> if (layout.split) MedicinesSplit(null, top) else MedicinesScreen(top)
+                is Route.Medicine -> if (layout.split) MedicinesSplit(r.id, top) else MedicineDetail(r.id, top)
+                Route.History -> if (layout.split) HistorySplit(null, top) else HistoryScreen(top)
+                is Route.Day -> if (layout.split) HistorySplit(r.date, top) else DayView(r.date, top, page = true)
+                Route.You -> YouScreen(top)
+                Route.MealTimes -> MealTimesScreen(top)
+            }
         }
     }
 }

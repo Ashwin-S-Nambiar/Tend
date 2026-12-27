@@ -65,6 +65,11 @@ final class Router {
     var dusk = false
     var sky = false
     var landed = false
+    var arrived = false
+    var flying: Set<String> = []
+    @ObservationIgnored var perches: [String: (rect: CGRect, scene: DayScene)] = [:]
+    @ObservationIgnored var hero: (rect: CGRect, scene: DayScene)?
+    @ObservationIgnored var track = CGRect.zero
     @ObservationIgnored var stage: (rect: CGRect, mood: Mood)?
     var stageDark = false
     var permission = UNAuthorizationStatus.notDetermined

@@ -87,7 +87,7 @@ the object is pip's day: sunrise, noon, dusk and night, each with its own wash, 
 - **type.** gabarito for headings and buttons, rethink sans for reading.
 - **glass.** bars, buttons and menus are liquid glass over pip's sky: the system's own on ios, and [backdrop](https://github.com/Kyant0/AndroidLiquidGlass) on android.
 - **sheets.** the system's on ios. on android, one component with 1:1 drag, rubber-banding, flick to close and predictive back, narrower on tablets.
-- **one sunrise.** the launch screen, the first run and today share the same sky, so pip flies from one to the next without a cut.
+- **juggling the day.** at launch pip balances the sunrise, noon, dusk and night on its head, then tosses them. on a first run they land on the setup track. after that each one flies to its own row in today, while pip hops onto the card.
 - **sound and touch.** every sound is synthesized, paired with a named haptic, and silenced by reduced motion.
 - **night.** after the last bedtime dose, today turns navy with a sleeping pip, and the bars go navy with it in either theme.
 - **the page.** one day, scrolled from a 7:45 am dose to pip asleep at 10:35 pm, with real screenshots in css device frames for either phone. nothing shifts as it loads.

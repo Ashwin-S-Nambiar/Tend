@@ -1,6 +1,8 @@
 package co.ashwin.tend.ui.screens
 
 import co.ashwin.tend.core.greeting
+import co.ashwin.tend.ui.arrive
+import co.ashwin.tend.ui.hero
 import co.ashwin.tend.ui.landing
 import co.ashwin.tend.ui.SwipeAct
 import co.ashwin.tend.ui.GlassMenu
@@ -42,6 +44,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.offset
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -115,7 +119,7 @@ import co.ashwin.tend.ui.PillChip
 import co.ashwin.tend.ui.RefillButton
 import co.ashwin.tend.ui.Route
 import co.ashwin.tend.ui.SceneArt
-import co.ashwin.tend.ui.SceneIcon
+import co.ashwin.tend.ui.SceneTile
 import co.ashwin.tend.ui.SheetAction
 import co.ashwin.tend.ui.SwipeRow
 import co.ashwin.tend.ui.TimeSheet
@@ -124,7 +128,6 @@ import co.ashwin.tend.ui.body
 import co.ashwin.tend.ui.display
 import co.ashwin.tend.ui.rememberNow
 import co.ashwin.tend.ui.rememberStored
-import co.ashwin.tend.ui.sceneTile
 import co.ashwin.tend.ui.softShadow
 import co.ashwin.tend.ui.tap
 import co.ashwin.tend.ui.toast
@@ -167,13 +170,13 @@ fun TodayScreen(top: androidx.compose.ui.unit.Dp) {
 
     if (l.mode == Mode.Land) {
         Row(Modifier.fillMaxSize().padding(start = 12.dp, end = 12.dp, top = top + 8.dp, bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.weight(0.46f).fillMaxHeight()) {
+            Box(Modifier.weight(0.46f).fillMaxHeight().arrive()) {
                 if (focus != null) DueCard(focus, t.meds, onTake, compact = true, modifier = Modifier.fillMaxSize())
                 else AllDoneCard(t, Modifier.fillMaxSize())
             }
             Column(Modifier.weight(0.54f).fillMaxHeight().verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 focus?.let { f ->
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(Modifier.arrive(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         f.doses.forEachIndexed { i, d ->
                             medById(t.meds, d.medId)?.let { med ->
                                 MedRow(med, amount = d.amount, state = doseState(Repo.now.logs, d, nowKey()), index = i) { Nav.open(Over.Dose(f.key)) }
@@ -200,7 +203,7 @@ fun TodayScreen(top: androidx.compose.ui.unit.Dp) {
                 Header(t)
                 TravelCard()
                 AnimatedContent(
-                    focus, contentKey = { it?.key }, label = "due",
+                    focus, Modifier.arrive(), contentKey = { it?.key }, label = "due",
                     transitionSpec = { fadeIn(tween(260, 60)) togetherWith fadeOut(tween(140)) using SizeTransform(clip = false) { _, _ -> spring(1f, 380f) } },
                 ) { f ->
                     if (f != null) DueCard(
@@ -220,7 +223,7 @@ fun TodayScreen(top: androidx.compose.ui.unit.Dp) {
 private fun Header(t: TodayModel) {
     val p = LocalPalette.current
     val l = LocalLayout.current
-    Column {
+    Column(Modifier.arrive()) {
         TitleRow(greeting(t.now.atZone(deviceZone()).hour, rememberStored().settings.name), fmtDay(t.today, "EEEE, d MMMM")) {
             if (l.phone) IconBtn(Ic.Plus, "Add medicine", tint = p.pipInk) { Nav.open(Over.Editor(null)) }
         }
@@ -254,7 +257,7 @@ fun TravelCard() {
     val h = zoneName(here)
     val breakfast = s.settings.routines.find { it.id == co.ashwin.tend.core.RoutineId.Breakfast }?.weekday ?: "08:00"
     val gap = co.ashwin.tend.core.zoneGap(ZoneId.of(t.home), deviceZone())
-    CardBox {
+    CardBox(Modifier.arrive()) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.size(44.dp).background(p.duskWash, RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) { Icon(Ic.Globe, p.ink, size = 22.dp) }
             Column(Modifier.weight(1f)) {
@@ -327,14 +330,14 @@ private fun DueCard(
     CompositionLocalProvider(LocalPalette provides palette) {
         val p = palette
         Box(modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp)).heightIn(min = if (compact) 0.dp else if (big) 300.dp else 240.dp)) {
-            SceneArt(slot.scene, Modifier.matchParentSize(), palette = p)
+            SceneArt(slot.scene, Modifier.matchParentSize().hero(slot.scene), palette = p)
             Column(Modifier.padding(if (big) 24.dp else 16.dp).then(if (compact) Modifier.fillMaxHeight() else Modifier), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Row(verticalAlignment = Alignment.Top) {
                     Column(Modifier.weight(1f).padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Line(meta, display(14, 700, 1.25f, p.ink.copy(alpha = 0.8f)))
                         Line(title, display(if (big) 30 else 24, 800, 1.08f, p.ink), Modifier.semantics { heading() })
                     }
-                    Pip(mood, Modifier.landing(mood, p), size = if (big) 128.dp else if (compact) 80.dp else 88.dp, poke = true, palette = p)
+                    Pip(mood, Modifier.landing(p), size = if (big) 128.dp else if (compact) 80.dp else 88.dp, poke = true, palette = p)
                 }
                 if (compact) Spacer(Modifier.weight(1f))
                 if (!compact) {
@@ -386,11 +389,10 @@ private fun DueCard(
                         takeText,
                         if (big) Modifier.widthIn(min = 240.dp) else Modifier.weight(1f).widthIn(min = 140.dp),
                         Kind.Primary,
-                        enabled = !allTaken,
                         icon = Ic.Check,
                         label = if (!allTaken) "$takeText. Long-press for taken at another time" else null,
-                        onLongClick = { late = true },
-                    ) { onTake(slot, null) }
+                        onLongClick = { if (!allTaken) late = true },
+                    ) { if (!allTaken) onTake(slot, null) }
                     if (big) {
                         Btn("Snooze", kind = Kind.Ghost, icon = Ic.Snooze, enabled = !allTaken) { act(snooze(Repo.now.data, slot.group, 10)) }
                         Btn("Skip", kind = Kind.Ghost, icon = Ic.Skip, enabled = !allTaken) { act(skip(Repo.now.data, open, slot.label)) }
@@ -433,8 +435,8 @@ private fun AllDoneCard(t: TodayModel, modifier: Modifier = Modifier) {
     val next = t.next
     val first = next?.let { medById(t.meds, it.doses.first().medId) }
     Box(modifier.fillMaxWidth().clip(RoundedCornerShape(30.dp)).heightIn(min = 200.dp)) {
-        SceneArt(Scene.Evening, Modifier.matchParentSize())
-        Pip(Mood.Done, Modifier.align(Alignment.TopEnd).padding(16.dp).landing(Mood.Done), size = 104.dp, poke = true)
+        SceneArt(Scene.Evening, Modifier.matchParentSize().hero(Scene.Evening))
+        Pip(Mood.Done, Modifier.align(Alignment.TopEnd).padding(16.dp).landing(), size = 104.dp, poke = true)
         Column(Modifier.align(Alignment.BottomStart).padding(20.dp).padding(end = 96.dp)) {
             Line(if (t.missed.isEmpty()) "All done for now" else "Nothing due right now", display(24, 800, 1.15f, p.ink), Modifier.semantics { heading() })
             if (next != null && first != null) {
@@ -460,8 +462,8 @@ private fun Lists(t: TodayModel, focus: Slot?) {
     val low = if (s.settings.refillAlerts) t.low else emptyList()
     if (!l.panel) {
         if (cols == 2 && t.prn.size == 1 && t.courses.size == 1) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Box(Modifier.weight(1f)) { Section("When needed") { PrnItem(t.prn[0]) } }
-            Box(Modifier.weight(1f)) { Section("Courses") { t.courses[0].let { CourseRow(it.med, it.day.n, it.day.total ?: 0) } } }
+            Box(Modifier.weight(1f)) { Section("When needed") { Box(Modifier.arrive()) { PrnItem(t.prn[0]) } } }
+            Box(Modifier.weight(1f)) { Section("Courses") { Box(Modifier.arrive()) { t.courses[0].let { CourseRow(it.med, it.day.n, it.day.total ?: 0) } } } }
         } else {
             if (t.prn.isNotEmpty()) Section("When needed") { Grid(cols, t.prn) { PrnItem(it) } }
             if (t.courses.isNotEmpty()) Section("Courses") { Grid(cols, t.courses) { CourseRow(it.med, it.day.n, it.day.total ?: 0) } }
@@ -499,8 +501,8 @@ private fun MissedList(slots: List<Slot>, meds: List<Medicine>, today: String, c
     val now = rememberNow()
     var every by remember { mutableStateOf(false) }
     fun open(slot: Slot) = slot.doses.filter { doseState(s.logs, it, nowKey(now)).pending }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.animateContentSize()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.resize()) {
+        Row(Modifier.arrive(), verticalAlignment = Alignment.CenterVertically) {
             H2("Not logged yet", Modifier.weight(1f))
             if (slots.size > 1) Box(
                 Modifier.heightIn(min = 44.dp).tap(label = "Log each one at the time it was due") { act(takeOnTime(Repo.now.data, slots.flatMap(::open), "All")) }.padding(horizontal = 4.dp),
@@ -511,7 +513,7 @@ private fun MissedList(slots: List<Slot>, meds: List<Medicine>, today: String, c
             val left = open(slot)
             val shape = RoundedCornerShape(24.dp)
             Column(
-                Modifier.fillMaxWidth().animateContentSize().softShadow(shape).background(p.card, shape).padding(10.dp),
+                Modifier.fillMaxWidth().resize().softShadow(shape).background(p.card, shape).padding(10.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Row(
@@ -519,7 +521,7 @@ private fun MissedList(slots: List<Slot>, meds: List<Medicine>, today: String, c
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Box(Modifier.size(46.dp).background(p.sceneTile(slot.scene), RoundedCornerShape(15.dp)), contentAlignment = Alignment.Center) { SceneIcon(slot.scene) }
+                    SceneTile(slot.key, slot.scene, 46.dp)
                     Column(Modifier.weight(1f)) {
                         Line(slot.label, display(16, 700, 1.2f, p.ink))
                         Line(left.mapNotNull { medById(meds, it.medId)?.name }.joinToString(", "), body(14, 400, 1.35f, p.soft))
@@ -541,6 +543,12 @@ private fun MissedList(slots: List<Slot>, meds: List<Medicine>, today: String, c
     }
 }
 
+private fun Modifier.resize(room: androidx.compose.ui.unit.Dp = 32.dp) = layout { m, c ->
+    val r = room.roundToPx()
+    val pl = m.measure(c.offset(r * 2, r * 2))
+    layout(pl.width - r * 2, pl.height - r * 2) { pl.place(-r, -r) }
+}.animateContentSize().padding(room)
+
 @Composable
 private fun MissedAction(text: String, color: androidx.compose.ui.graphics.Color, icon: Ic?, modifier: Modifier, onClick: () -> Unit) {
     val p = LocalPalette.current
@@ -557,7 +565,7 @@ private fun MissedAction(text: String, color: androidx.compose.ui.graphics.Color
 @Composable
 private fun Section(title: String, content: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        H2(title)
+        H2(title, Modifier.arrive())
         content()
     }
 }
@@ -566,7 +574,7 @@ private fun Section(title: String, content: @Composable () -> Unit) {
 @Composable
 private fun <T> Grid(cols: Int, items: List<T>, item: @Composable (T) -> Unit) {
     FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = cols) {
-        items.forEach { Box(Modifier.weight(1f)) { item(it) } }
+        items.forEach { Box(Modifier.weight(1f).arrive()) { item(it) } }
         // Keeps the last item half width in an odd two-column row.
         if (cols > 1 && items.size % cols != 0) Spacer(Modifier.weight(1f))
     }
@@ -589,7 +597,7 @@ fun SlotRow(slot: Slot, meds: List<Medicine>) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Box(Modifier.size(48.dp).background(p.sceneTile(slot.scene), RoundedCornerShape(15.dp)), contentAlignment = Alignment.Center) { SceneIcon(slot.scene) }
+        SceneTile(slot.key, slot.scene, 48.dp)
         Column(Modifier.weight(1f)) {
             Line(slot.label, display(16, 700, 1.2f, p.ink))
             Line(names.joinToString(", "), body(14, 400, 1.35f, p.soft))
@@ -643,7 +651,7 @@ private fun CourseRow(med: Medicine, n: Int, total: Int) {
 private fun YourMedicines(t: TodayModel) {
     val p = LocalPalette.current
     Section("Your medicines") {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp), maxItemsInEachRow = if (LocalLayout.current.panel) 3 else 2) {
+        FlowRow(Modifier.arrive(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp), maxItemsInEachRow = if (LocalLayout.current.panel) 3 else 2) {
             t.meds.forEach { m ->
                 val info = t.stock.find { it.med.id == m.id }?.info
                 val c = courseDay(m, t.today)
@@ -678,7 +686,7 @@ private fun Empty(top: androidx.compose.ui.unit.Dp) {
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
     ) {
         Spacer(Modifier.height(24.dp))
-        Pip(Mood.Hello, Modifier.landing(Mood.Hello), size = 160.dp, poke = true)
+        Pip(Mood.Hello, Modifier.landing(), size = 160.dp, poke = true)
         Line("Nothing to tend yet", display(28, 800, 1.1f, p.ink).copy(textAlign = TextAlign.Center), Modifier.semantics { heading() })
         Txt("Add what you take and when, and Pip will keep the day in order.", body(17, 400, 1.45f, p.soft).copy(textAlign = TextAlign.Center), Modifier.widthIn(max = 320.dp))
         Btn("Add a medicine", Modifier.padding(top = 8.dp), icon = Ic.Plus) { Nav.open(Over.Editor(null)) }
@@ -705,7 +713,7 @@ private fun Night(t: TodayModel, top: androidx.compose.ui.unit.Dp) {
                 verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
             ) {
                 Spacer(Modifier.weight(1f))
-                Pip(Mood.Sleep, Modifier.landing(Mood.Sleep, p), size = if (l.mode == Mode.Land || l.heightDp < 640) 112.dp else 176.dp, label = "Pip asleep", poke = true, palette = p)
+                Pip(Mood.Sleep, Modifier.landing(p), size = if (l.mode == Mode.Land || l.heightDp < 640) 112.dp else 176.dp, label = "Pip asleep", poke = true, palette = p)
                 Line("All done for today", display(32, 800, 1.15f, p.ink).copy(textAlign = TextAlign.Center), Modifier.semantics { heading() })
                 Txt(
                     "${t.progress.done} of ${t.progress.total} logged." +
@@ -738,12 +746,12 @@ fun TodayPanel() {
     val s = rememberStored()
     val p = LocalPalette.current
     Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        CardBox {
+        CardBox(Modifier.arrive()) {
             Line("This week", body(17, 700, 1.3f, p.ink), Modifier.semantics { heading() })
             WeekRings(34.dp)
         }
-        if (t.prn.isNotEmpty()) Section("When needed") { t.prn.forEach { PrnItem(it) } }
-        if (t.low.isNotEmpty() && s.settings.refillAlerts) Section("Running low") { t.low.forEach { LowRow(it.med, it.info.days ?: 0, it.info.count) } }
-        if (t.courses.isNotEmpty()) Section("Courses") { t.courses.forEach { CourseRow(it.med, it.day.n, it.day.total ?: 0) } }
+        if (t.prn.isNotEmpty()) Section("When needed") { t.prn.forEach { Box(Modifier.arrive()) { PrnItem(it) } } }
+        if (t.low.isNotEmpty() && s.settings.refillAlerts) Section("Running low") { t.low.forEach { Box(Modifier.arrive()) { LowRow(it.med, it.info.days ?: 0, it.info.count) } } }
+        if (t.courses.isNotEmpty()) Section("Courses") { t.courses.forEach { Box(Modifier.arrive()) { CourseRow(it.med, it.day.n, it.day.total ?: 0) } } }
     }
 }

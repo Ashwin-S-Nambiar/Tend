@@ -6,6 +6,8 @@
 	<array>
 		<string>in.co.ashwin.tend.plan</string>
 	</array>
+	<key>CADisableMinimumFrameDurationOnPhone</key>
+	<true/>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>
@@ -73,7 +75,7 @@
 		<key>UIColorName</key>
 		<string>Milk</string>
 		<key>UIImageName</key>
-		<string>Launch</string>
+		<string>Juggle</string>
 	</dict>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>

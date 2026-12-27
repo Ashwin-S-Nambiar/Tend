@@ -58,6 +58,7 @@ struct Primary: View {
     var least: CGFloat?
     var action: () -> Void
     @Environment(\.palette) private var p
+    @Environment(\.isEnabled) private var live
 
     init(_ title: String, icon: ImageResource? = nil, wide: Bool = true, least: CGFloat? = nil, action: @escaping () -> Void) {
         (self.title, self.icon, self.wide, self.least, self.action) = (title, icon, wide, least, action)
@@ -65,7 +66,7 @@ struct Primary: View {
 
     var body: some View {
         Button(action: action) {
-            label(title, icon, badge: icon == .icCheck).foregroundStyle(p.onPip).frame(minWidth: wide ? nil : least, maxWidth: wide ? .infinity : nil, minHeight: 38).padding(.horizontal, 6)
+            label(title, icon, badge: icon == .icCheck).foregroundStyle(live ? p.onPip : p.soft).frame(minWidth: wide ? nil : least, maxWidth: wide ? .infinity : nil, minHeight: 38).padding(.horizontal, 6)
         }
         .buttonStyle(.glassProminent).buttonBorderShape(.capsule).tint(p.pipDeep)
     }
@@ -95,7 +96,7 @@ struct Quiet: View {
 private func label(_ title: String, _ icon: ImageResource?, badge: Bool = false) -> some View {
     HStack(spacing: 9) {
         if badge { ButtonTick() } else if let icon { Glyph(icon, size: 21) }
-        Text(title).oneLine()
+        Text(title).oneLine().id(title).transition(.swap)
     }
     .font(.display(17, .bold))
 }
@@ -250,6 +251,10 @@ extension EnvironmentValues {
     @Entry var roomy = false
 }
 
+extension AnyTransition {
+    static let swap = asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.24).delay(0.1)), removal: .opacity.animation(.easeOut(duration: 0.12)))
+}
+
 extension View {
     func fitted() -> some View { modifier(Fitted()) }
 
@@ -309,6 +314,7 @@ struct TopInset: ViewModifier {
 
     func body(content: Content) -> some View {
         content.contentMargins(.top, on ? -lift : rest, for: .scrollContent)
+            .scrollEdgeEffectStyle(.soft, for: .top)
             .scrollEdgeEffectHidden(on && !scrolled, for: .top)
             .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 6 } action: { scrolled = $1 }
     }

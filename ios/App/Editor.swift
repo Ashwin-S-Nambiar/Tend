@@ -62,7 +62,7 @@ struct Editor: View {
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in typing = false }
             .scrollContentBackground(.hidden).background(p.milk)
             .modifier(ListSides()).contentMargins(.top, 8, for: .scrollContent)
-            .scrollDismissesKeyboard(.interactively).scrollEdgeEffectStyle(.hard, for: .bottom)
+            .scrollDismissesKeyboard(.interactively).scrollEdgeEffectStyle(.soft, for: .all)
             .navigationTitle(title).navigationSubtitle("Step \(step + 1) of 3").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItemGroup(placement: .keyboard) {

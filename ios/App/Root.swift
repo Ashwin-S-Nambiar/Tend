@@ -1,29 +1,14 @@
 import SwiftUI
 
-struct Iris: Shape {
-    var center: CGPoint
-    var open: CGFloat
-
-    var animatableData: CGFloat {
-        get { open }
-        set { open = newValue }
-    }
-
-    func path(in r: CGRect) -> Path {
-        let far = hypot(max(center.x, r.width - center.x), max(center.y, r.height - center.y)) * open
-        var path = Path(r)
-        path.addEllipse(in: CGRect(x: center.x - far, y: center.y - far, width: far * 2, height: far * 2))
-        return path
-    }
-}
-
 struct RootView: View {
     @State private var store = Store.shared
     @State private var router = Router.shared
+    @State private var juggler = Juggler(first: !Store.shared.settings.onboarded)
     @State private var splash = true
+    @State private var fade = 1.0
     @State private var leaving = false
-    @State private var iris: CGFloat = 0
     @State private var pip = CGRect.zero
+    @State private var size = CGSize.zero
     @Environment(\.accessibilityReduceMotion) private var reduced
 
     private var scheme: ColorScheme? {
@@ -42,23 +27,18 @@ struct RootView: View {
                     .accessibilityHidden(first)
             }
             if first || leaving {
-                Welcome(pip: $pip, leaving: leaving, finish: leave)
-                    .mask { Iris(center: CGPoint(x: pip.midX, y: pip.midY), open: reduced ? 0 : iris).fill(style: FillStyle(eoFill: true)).ignoresSafeArea() }
-                    .opacity(reduced ? 1 - iris : 1)
+                Welcome(pip: $pip, juggler: juggler, leaving: leaving, finish: leave)
                     .environment(\.colorScheme, router.dusk ? .dark : .light)
                     .allowsHitTesting(!leaving)
+                    .transition(.opacity)
             }
-            if leaving, !reduced { Carry(from: pip, target: { Router.shared.stage }) { router.landed = true } }
-            if splash {
-                Splash(target: { Router.shared.stage }, first: first) {
-                    router.landed = true
-                    splash = false
-                }
-            }
+            if splash || juggler.on { Juggle(juggler: juggler).opacity(fade) }
         }
+        .background { Color.clear.onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }.ignoresSafeArea() }
+        .task { await open() }
         .modifier(Themed())
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-        .preferredColorScheme(first && !leaving ? (router.dusk ? .dark : .light) : router.sky ? .dark : scheme)
+        .preferredColorScheme(first && !leaving ? (router.dusk ? .dark : .light) : router.sky && router.arrived ? .dark : scheme)
         .task {
             await router.readPermission()
             while !Task.isCancelled {
@@ -69,19 +49,32 @@ struct RootView: View {
         }
     }
 
+    private func open() async {
+        await Juggler.ready()
+        if reduced {
+            juggler.skip()
+            withAnimation(.easeOut(duration: 0.2)) { fade = 0 } completion: { splash = false }
+        } else {
+            splash = false
+            juggler.play(store.settings.onboarded ? .back : .first, in: size)
+        }
+    }
+
     private func leave() {
-        if !reduced { router.landed = false }
         router.page = .today
-        leaving = true
         Feels.success()
         Feels.sound(.taken)
-        withAnimation(reduced ? .easeOut(duration: 0.25) : .timingCurve(0.5, 0, 0.15, 1, duration: 0.62)) { iris = 1 } completion: {
-            leaving = false
-            iris = 0
-            router.landed = true
+        guard !reduced else {
+            withAnimation(.easeOut(duration: 0.25)) { store.settings { $0.onboarded = true } }
             router.dusk = false
+            return
         }
-        store.settings { $0.onboarded = true }
+        leaving = true
+        juggler.play(.home, in: size, from: pip) {
+            leaving = false
+            router.dusk = false
+            store.settings { $0.onboarded = true }
+        }
     }
 }
 
@@ -99,166 +92,13 @@ struct Landing: ViewModifier {
     }
 }
 
-private struct Dawn: View, Animatable {
-    var f: Double
-    var from: CGPoint
-    var to: CGPoint
-    var sky: Color
-    var opens: Bool
-
-    var animatableData: Double {
-        get { f }
-        set { f = newValue }
-    }
-
-    var body: some View {
-        Canvas { ctx, s in
-            func disc(_ r: CGFloat) -> Path {
-                let c = CGPoint(x: from.x + (to.x - from.x) * f, y: from.y + (to.y - from.y) * f)
-                return Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2))
-            }
-            func swell(_ x: Double) -> Double { let t = min(max(x, 0), 1); return t * t * (3 - 2 * t) }
-            let c = CGPoint(x: from.x + (to.x - from.x) * f, y: from.y + (to.y - from.y) * f)
-            let far = hypot(max(c.x, s.width - c.x), max(c.y, s.height - c.y)) * 1.02
-            let sun = 80 + (far - 80) * swell(f * 1.3)
-            let hole = opens ? far * swell((f - 0.14) / 0.86) : 0
-            var ring = disc(sun)
-            if sun < far {
-                var out = Path(CGRect(origin: .zero, size: s))
-                out.addPath(disc(sun))
-                ctx.fill(out, with: .color(sky), style: FillStyle(eoFill: true))
-            }
-            if hole > 0 { ring.addPath(disc(hole)) }
-            ctx.fill(ring, with: .color(Palette.light.sun), style: FillStyle(eoFill: true))
-        }
-    }
-}
-
-private struct Arc: ViewModifier, Animatable {
-    var f: Double
-    var from: CGRect
-    var to: CGRect
-
-    var animatableData: Double {
-        get { f }
-        set { f = newValue }
-    }
+struct Hero: ViewModifier {
+    var scene: DayScene
 
     func body(content: Content) -> some View {
-        let grow = 1 + (to.width / max(from.width, 1) - 1) * f
-        let lift = min(70, abs(to.midY - from.midY) * 0.25 + 24)
-        content.scaleEffect(grow).position(x: from.midX + (to.midX - from.midX) * f, y: from.midY + (to.midY - from.midY) * f - sin(.pi * f) * lift)
-    }
-}
-
-private struct Dye: ViewModifier, Animatable {
-    var f: Double
-
-    var animatableData: Double {
-        get { f }
-        set { f = newValue }
-    }
-
-    func body(content: Content) -> some View {
-        content.environment(\.palette, .pip(min(max(f, 0), 1)))
-    }
-}
-
-struct Carry: View {
-    var from: CGRect
-    var target: () -> (rect: CGRect, mood: Mood)?
-    var done: () -> Void
-    @State private var f = 0.0
-    @State private var goal: (rect: CGRect, mood: Mood)?
-
-    var body: some View {
-        Pip(goal?.mood ?? .done, size: from.width).modifier(Dye(f: goal != nil && Router.shared.stageDark ? f : 0))
-            .modifier(Arc(f: f, from: from, to: goal?.rect ?? from))
-            .opacity(goal == nil ? 1 - f : 1)
-            .ignoresSafeArea().allowsHitTesting(false).accessibilityHidden(true)
-            .task {
-                goal = target()
-                withAnimation(.spring(duration: 0.6, bounce: 0.12)) { f = 1 } completion: { done() }
-            }
-    }
-}
-
-@MainActor
-private final class Steady: NSObject {
-    private var done: CheckedContinuation<Void, Never>?
-    private var first = 0.0
-    private var last = 0.0
-    private var calm = 0
-
-    static func wait() async {
-        let s = Steady()
-        await withCheckedContinuation { c in
-            s.done = c
-            CADisplayLink(target: s, selector: #selector(tick)).add(to: .main, forMode: .common)
-        }
-    }
-
-    @objc private func tick(_ link: CADisplayLink) {
-        let now = CACurrentMediaTime()
-        if first == 0 { first = now }
-        calm = last > 0 && now - last < 0.03 ? calm + 1 : 0
-        last = now
-        guard calm >= 3 || now - first > 0.7 else { return }
-        link.invalidate()
-        done?.resume()
-        done = nil
-    }
-}
-
-struct Splash: View {
-    var target: () -> (rect: CGRect, mood: Mood)?
-    var first: Bool
-    var done: () -> Void
-    @State private var goal: (rect: CGRect, mood: Mood)?
-    @State private var f = 0.0
-    @State private var squash: CGFloat = 1
-    @State private var fade = 1.0
-    @Environment(\.accessibilityReduceMotion) private var reduced
-    @Environment(\.colorScheme) private var scheme
-
-    var body: some View {
-        GeometryReader { g in
-            let mid = CGPoint(x: g.size.width / 2, y: g.size.height / 2)
-            let home = CGRect(x: mid.x - 57, y: mid.y - 57, width: 114, height: 114)
-            let to = goal?.rect ?? home
-            ZStack {
-                Dawn(f: f, from: mid, to: goal == nil ? mid : CGPoint(x: to.midX, y: to.midY), sky: scheme == .dark && !first ? Palette.dark.milk : Palette.light.milk, opens: !first)
-                Pip(goal?.mood ?? .idle, size: 114).modifier(Dye(f: goal != nil && !first && Router.shared.stageDark ? f : 0))
-                    .scaleEffect(x: 2 - squash, y: squash, anchor: UnitPoint(x: 0.5, y: 0.95))
-                    .modifier(Arc(f: f, from: home, to: to))
-                    .opacity(goal == nil ? 1 - f : 1)
-            }
-        }
-        .ignoresSafeArea()
-        .opacity(fade)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-        .task { await play() }
-    }
-
-    private func play() async {
-        await Steady.wait()
-        if reduced {
-            withAnimation(.easeOut(duration: 0.2)) { fade = 0 } completion: { done() }
-            return
-        }
-        withAnimation(.easeOut(duration: 0.09)) { squash = 0.88 }
-        try? await Task.sleep(for: .milliseconds(90))
-        goal = target()
-        withAnimation(.spring(duration: 0.4, bounce: 0.35)) { squash = 1 }
-        withAnimation(.spring(duration: 0.56, bounce: 0)) { f = 1 } completion: {
-            if first {
-                Router.shared.landed = true
-                withAnimation(.easeOut(duration: 0.2)) { fade = 0 } completion: { done() }
-            } else {
-                done()
-            }
-        }
+        content.onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { Router.shared.hero = ($0, scene) }
+            .onChange(of: scene) { if let h = Router.shared.hero { Router.shared.hero = (h.rect, scene) } }
+            .onDisappear { Router.shared.hero = nil }
     }
 }
 
@@ -278,6 +118,7 @@ struct Shell: View {
             ForEach(Page.allCases) { page in
                 Tab(page.rawValue, image: page.icon(router.page == page), value: page) {
                     screen(page, t)
+                        .background { if page == .today { TabGlide() } }
                         .safeAreaInset(edge: .bottom) {
                             if roomy, page != .today, let due {
                                 DueBar(slot: due, solid: true).frame(width: 400, height: 64).glassEffect(.regular, in: .capsule).padding(.bottom, 12)

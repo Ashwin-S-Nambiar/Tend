@@ -33,14 +33,14 @@ struct TodayView: View {
     private var day: some View {
         ScrollView {
             HStack(alignment: .top, spacing: 20) {
-                if land { hero.frame(width: width * 0.4) }
+                if land { hero.modifier(Arrive()).frame(width: width * 0.4) }
                 VStack(spacing: 22) {
-                    TravelCard()
-                    if !land { hero }
+                    TravelCard().modifier(Arrive())
+                    if !land { hero.modifier(Arrive()) }
                     lists
                 }
                 .frame(maxWidth: roomy ? .infinity : 760)
-                if side > 0 { panel.frame(width: side) }
+                if side > 0 { panel.modifier(Arrive()).frame(width: side) }
             }
             .column(1320)
             .padding(.horizontal, roomy ? 28 : 16).padding(.top, roomy ? 12 : 0).padding(.bottom, 32)
@@ -75,25 +75,26 @@ struct TodayView: View {
     @ViewBuilder private var lists: some View {
         let later = t.later.filter { $0.key != focus?.key }
         let past = t.past.filter { $0.key != focus?.key }
-        if !t.missed.isEmpty { MissedList(slots: t.missed, today: t.today, columns: grid) }
-        if !later.isEmpty { section("Later today") { ForEach(later) { SlotRow(slot: $0, meds: t.meds) } } }
+        if !t.missed.isEmpty { MissedList(slots: t.missed, today: t.today, columns: grid).modifier(Arrive()) }
+        if !later.isEmpty { section("Later today") { ForEach(later) { SlotRow(slot: $0, meds: t.meds).modifier(Arrive()) } } }
         if side == 0 {
-            if !t.prn.isEmpty { section("When needed") { ForEach(t.prn) { PrnCard(row: $0) } } }
-            if store.settings.refillAlerts, !t.low.isEmpty { section("Running low") { ForEach(t.low) { LowCard(row: $0) } } }
-            if !t.courses.isEmpty { section("Courses") { ForEach(t.courses) { CourseCard(row: $0) } } }
+            if !t.prn.isEmpty { section("When needed") { ForEach(t.prn) { PrnCard(row: $0).modifier(Arrive()) } } }
+            if store.settings.refillAlerts, !t.low.isEmpty { section("Running low") { ForEach(t.low) { LowCard(row: $0).modifier(Arrive()) } } }
+            if !t.courses.isEmpty { section("Courses") { ForEach(t.courses) { CourseCard(row: $0).modifier(Arrive()) } } }
         }
-        if !past.isEmpty { section("Earlier today") { ForEach(past) { SlotRow(slot: $0, meds: t.meds) } } }
+        if !past.isEmpty { section("Earlier today") { ForEach(past) { SlotRow(slot: $0, meds: t.meds).modifier(Arrive()) } } }
         if roomy {
             VStack(spacing: 10) {
                 Heading("Your medicines")
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) { ForEach(t.meds) { MedTile(med: $0, today: t.today) } }
             }
+            .modifier(Arrive())
         }
     }
 
     private func section(_ title: String, @ViewBuilder _ rows: () -> some View) -> some View {
         VStack(spacing: 10) {
-            Heading(title)
+            Heading(title).modifier(Arrive())
             LazyVGrid(columns: grid, spacing: 10) { rows() }
         }
     }
@@ -168,6 +169,7 @@ struct DueCard: View {
                         .font(.display(big ? 32 : 26, relativeTo: .title2)).oneLine(0.6).accessibilityAddTraits(.isHeader)
                 }
                 .padding(.top, 6)
+                .id(slot.key).transition(.swap)
                 Spacer(minLength: 0)
                 Pip(open.isEmpty ? .taken : overdue ? .nudge : due ? .due : .idle, size: big ? 128 : 92, poke: true).modifier(Landing(mood: open.isEmpty ? .taken : overdue ? .nudge : due ? .due : .idle))
             }
@@ -183,11 +185,12 @@ struct DueCard: View {
                             .buttonStyle(Pressable())
                             .contentShape(.contextMenuPreview, .rect(cornerRadius: 20))
                             .contextMenu { if doseState(store.logs, d, nk).pending { doseMenu(d, med) } }
+                            .transition(.swap)
                         }
                     } }
                     HStack(spacing: 10) {
                         Primary(open.isEmpty ? "Taken" : slot.isDue ? takeLabel(open.count) : "Take early", icon: .icCheck, wide: !big, least: 220) { take(slot, nil) }
-                            .disabled(open.isEmpty)
+                            .allowsHitTesting(!open.isEmpty)
                         if big {
                             Quiet("Snooze", wide: false, tone: q.card) { router.act(snooze(store.state.book, slot.group, minutes: 10)) }.accessibilityLabel("Snooze for 10 minutes")
                             Quiet("Skip", wide: false, tone: q.card) { router.act(skip(store.state.book, open, slot.label)) }
@@ -198,7 +201,7 @@ struct DueCard: View {
                             Button("Log another time", image: .icLogtime) { late = true }
                             Button("Choose medicines", image: .icList) { router.show(.dose(slot.key)) }
                             Divider()
-                            Button(open.count > 1 ? "Skip all" : "Skip", image: .icSkip, role: .destructive) { router.act(skip(store.state.book, open, slot.label)) }
+                            Button(open.count > 1 ? "Skip all" : "Skip", image: .icSkip, role: .destructive) { router.act(skip(store.state.book, open, slot.label)) }.tint(.red)
                         } label: {
                             Glyph(.icMore, size: 22).foregroundStyle(q.pipInk).frame(width: 30, height: 38)
                         }
@@ -216,7 +219,7 @@ struct DueCard: View {
             }
         }
         .padding(big ? 22 : 16)
-        .background { SceneArt(scene: slot.scene) }
+        .background { SceneArt(scene: slot.scene).modifier(Hero(scene: slot.scene)) }
         .clipShape(.rect(cornerRadius: 30))
         .foregroundStyle(q.ink)
         .environment(\.palette, q)
@@ -228,7 +231,7 @@ struct DueCard: View {
 
     @ViewBuilder private func doseMenu(_ d: Dose, _ med: Medicine) -> some View {
         Button("Taken", image: .icCheck) { router.act(Tend.take(store.state.book, [d], med.name)) }
-        Button("Skip", image: .icSkip, role: .destructive) { router.act(skip(store.state.book, [d], slot.label)) }
+        Button("Skip", image: .icSkip, role: .destructive) { router.act(skip(store.state.book, [d], slot.label)) }.tint(.red)
     }
 
     private var meta: String {
@@ -255,7 +258,7 @@ struct AllDoneCard: View {
             if let next = upNext(t) { Text(next).foregroundStyle(p.soft).padding(.trailing, 72) }
         }
         .padding(20)
-        .background { SceneArt(scene: .evening) }
+        .background { SceneArt(scene: .evening).modifier(Hero(scene: .evening)) }
         .clipShape(.rect(cornerRadius: 30))
     }
 }
@@ -306,7 +309,7 @@ struct SlotRow: View {
     var body: some View {
         Button { Router.shared.show(.dose(slot.key)) } label: {
             HStack(spacing: 12) {
-                SceneIcon(scene: slot.scene).frame(width: 46, height: 46).background(p.tile(slot.scene), in: .rect(cornerRadius: 15))
+                SceneTile(slot: slot)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(slot.label).font(.display(17, .bold)).oneLine()
                     Text(slot.doses.compactMap { meds.find($0.medId)?.name }.joined(separator: ", ")).font(.ui(14)).foregroundStyle(p.soft).oneLine()
@@ -370,7 +373,7 @@ struct MissedList: View {
         return VStack(spacing: 10) {
             Button { router.show(.dose(slot.key)) } label: {
                 HStack(spacing: 12) {
-                    SceneIcon(scene: slot.scene).frame(width: 46, height: 46).background(p.tile(slot.scene), in: .rect(cornerRadius: 15))
+                    SceneTile(slot: slot)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(slot.label).font(.display(17, .bold)).oneLine()
                         Text(open.compactMap { store.meds.find($0.medId)?.name }.joined(separator: ", ")).font(.ui(14)).foregroundStyle(p.soft).oneLine()

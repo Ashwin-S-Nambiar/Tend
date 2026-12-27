@@ -22,7 +22,9 @@ private struct Pose {
     var fast = false, blinks = true
 }
 
-private final class Rig {
+final class Rig {
+    @MainActor static var relay: Rig?
+
     var mood: Mood?
     var start = 0.0
     var poked = -1.0
@@ -55,6 +57,11 @@ private final class Rig {
         }
         if t < poked { (p.w, p.h, p.curve) = ([22, 22], [24, 24], 0) }
         return p
+    }
+
+    func copy(_ r: Rig) {
+        (mood, start, poked, last, glance, glanceUntil, blink, nextBlink) = (r.mood, r.start, r.poked, r.last, r.glance, r.glanceUntil, r.blink, r.nextBlink)
+        (gx, gy, curve, span, stroke, w, h) = (r.gx, r.gy, r.curve, r.span, r.stroke, r.w, r.h)
     }
 
     func set(_ m: Mood, _ t: Double) {
@@ -206,6 +213,10 @@ struct Pip: View {
     }
 
     private func draw(_ ctx: inout GraphicsContext, _ t: Double) {
+        if poke, let r = Rig.relay {
+            rig.copy(r)
+            Rig.relay = nil
+        }
         rig.set(mood, t)
         if reduced || mood == .low { rig.settle(Date.now.timeIntervalSinceReferenceDate) } else { rig.step(t) }
         let gap = size * (Self.room - 1) / 2

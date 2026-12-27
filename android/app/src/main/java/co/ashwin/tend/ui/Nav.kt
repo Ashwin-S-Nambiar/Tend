@@ -32,7 +32,7 @@ sealed interface Over {
 }
 
 /**
- * A small navigation stack. Pushes slide forward, pops slide back, tab switches cross-fade.
+ * A small navigation stack. Pushes slide over, pops slide away, tab switches glide and cross-fade.
  * Each tab keeps its own stack, as a native bottom bar does.
  */
 object Nav {
@@ -40,9 +40,6 @@ object Nav {
     var tab by mutableStateOf(Tab.Today)
         private set
     var over by mutableStateOf<Over?>(null)
-        private set
-    /** +1 for a push, -1 for a pop, 0 for a tab switch: the direction screens slide. */
-    var direction by mutableStateOf(0)
         private set
 
     private fun root(t: Tab): Route = when (t) {
@@ -56,38 +53,34 @@ object Nav {
     val current: Route get() = stack.last()
     val canPop get() = stack.size > 1 || tab != Tab.Today
 
+    val beneath: Route? get() = stack.getOrNull(stack.lastIndex - 1) ?: if (tab != Tab.Today) stacks.getValue(Tab.Today).last() else null
+
+    fun depth(r: Route) = if (r == root(r.tab)) 0 else 1
+
     fun go(t: Tab) {
         if (t == tab) {
             // A second tap on the current tab goes back to its root.
-            if (stack.size > 1) {
-                direction = -1
-                while (stack.size > 1) stack.removeAt(stack.lastIndex)
-            }
+            while (stack.size > 1) stack.removeAt(stack.lastIndex)
             return
         }
-        direction = 0
         tab = t
     }
 
     fun push(r: Route) {
-        if (r.tab != tab) { direction = 0; tab = r.tab }
-        else direction = 1
+        tab = r.tab
         if (stack.last() != r) stack += r
     }
 
     fun replace(r: Route) {
-        direction = 0
         stack[stack.lastIndex] = r
     }
 
     fun pop(): Boolean {
-        direction = -1
         if (stack.size > 1) {
             stack.removeAt(stack.lastIndex)
             return true
         }
         if (tab != Tab.Today) {
-            direction = 0
             tab = Tab.Today
             return true
         }

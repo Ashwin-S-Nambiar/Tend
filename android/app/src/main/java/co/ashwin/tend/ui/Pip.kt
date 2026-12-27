@@ -52,7 +52,7 @@ private const val AX = 100f
 private const val AY = 70f
 private const val SEP = 15f
 
-private class Sp(var x: Float, var v: Float = 0f) {
+class Sp(var x: Float, var v: Float = 0f) {
     fun step(target: Float, dt: Float, response: Float, damping: Float) {
         val k = (TAU / response).let { it * it }.toFloat()
         val c = (4 * PI * damping / response).toFloat()
@@ -63,12 +63,14 @@ private class Sp(var x: Float, var v: Float = 0f) {
     fun settled(target: Float) = abs(v) < 0.02f && abs(target - x) < 0.02f
 }
 
-private data class Target(
+data class Target(
     val w: FloatArray, val h: FloatArray, val k: Float, val span: Float, val sw: Float,
     val gx: Float, val gy: Float, val fast: Boolean, val blink: Boolean,
 )
 
-private class Rig(mood: Mood) {
+class Rig(mood: Mood) {
+    companion object { var relay: Rig? = null }
+
     var mood = mood
     var glanceX = 0f
     var glanceY = 0f
@@ -161,6 +163,32 @@ private class Rig(mood: Mood) {
         val moving = !(gx.settled(tg.gx) && gy.settled(tg.gy) && k.settled(tg.k) && span.settled(tg.span) &&
             sw.settled(tg.sw) && (0..1).all { w[it].settled(tg.w[it]) && h[it].settled(tg.h[it]) })
         return moving || blinkAmt(t) > 0f || tg.fast
+    }
+
+    fun take(r: Rig, t: Long) {
+        for ((a, b) in listOf(gx to r.gx, gy to r.gy, k to r.k, span to r.span, sw to r.sw, w[0] to r.w[0], w[1] to r.w[1], h[0] to r.h[0], h[1] to r.h[1])) {
+            a.x = b.x
+            a.v = b.v
+        }
+        glanceX = 0f
+        glanceY = 0f
+        glanceUntil = t + 1000
+        nextBlink = t + 900
+    }
+
+    fun draw(scope: DrawScope, t: Long, palette: Palette, gaze: Float = 0f, alpha: Float = 1f) = with(scope) {
+        rotate(-14f, Offset(100f, 104f)) {
+            drawRoundRect(palette.pip, Offset(64f, 22f), Size(72f, 164f), CornerRadius(36f), alpha = alpha)
+            val belly = Path().apply {
+                moveTo(64f, 116f)
+                lineTo(136f, 116f)
+                lineTo(136f, 150f)
+                arcTo(androidx.compose.ui.geometry.Rect(64f, 114f, 136f, 186f), 0f, 180f, false)
+                close()
+            }
+            drawPath(belly, palette.pipDeep, alpha = 0.9f * alpha)
+            translate(0f, gaze) { drawEyes(this, t, palette.eye.copy(alpha = alpha)) }
+        }
     }
 
     fun drawEyes(scope: DrawScope, t: Long, eye: Color) = with(scope) {
@@ -274,6 +302,12 @@ fun Pip(
                 val t = ms - origin
                 val dt = if (last < 0) 1 / 60f else min((t - last) / 1000f, 0.05f)
                 last = t
+                val relay = Rig.relay
+                if (poke && relay != null && Stage.landed) {
+                    rig.take(relay, t)
+                    Rig.relay = null
+                    start.longValue = t
+                }
                 frame.longValue = t
                 rig.step(t, dt)
             }
@@ -315,18 +349,7 @@ fun Pip(
             translate(0f, key.ty) {
                 rotate(key.rot, pivot) {
                     scale(key.sx, key.sy, pivot) {
-                        rotate(-14f, Offset(100f, 104f)) {
-                            drawRoundRect(palette.pip, Offset(64f, 22f), Size(72f, 164f), CornerRadius(36f))
-                            val belly = Path().apply {
-                                moveTo(64f, 116f)
-                                lineTo(136f, 116f)
-                                lineTo(136f, 150f)
-                                arcTo(androidx.compose.ui.geometry.Rect(64f, 114f, 136f, 186f), 0f, 180f, false)
-                                close()
-                            }
-                            drawPath(belly, palette.pipDeep, alpha = 0.9f)
-                            rig.drawEyes(this, t, palette.eye)
-                        }
+                        rig.draw(this, t, palette)
                     }
                 }
             }
