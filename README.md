@@ -99,7 +99,7 @@ the object is pip's day: sunrise, noon, dusk and night, each with its own wash, 
 | ios     | swift, swiftui with liquid glass, widgetkit, app intents, vision text recognition; no packages                             |
 | android | kotlin 2.4, jetpack compose, backdrop, kotlinx.serialization, ml kit text recognition; no navigation or material libraries |
 | page    | static html, css and two small typescript modules, built with vite 8                                                       |
-| tooling | biome, playwright for the share image, github actions for the apk and ipa                                                  |
+| tooling | biome, playwright for the share image, github actions for the apk, xcode for the ipa                                       |
 | hosting | vercel for the page, github releases for the apps                                                                          |
 
 ## running it

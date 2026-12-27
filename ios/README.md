@@ -31,6 +31,8 @@ debug builds take `tend://debug/sample` (sample medicines and a week of logs), `
 
 ## releasing
 
-the same `v*` tag that releases the android app runs `.github/workflows/ios-release.yml`, which builds an unsigned ipa on three kinds of github mac, so a busy one can't hold it up, and attaches the best one to the release. `gh workflow run ios-release.yml -f tag=v1.1.0` does it again for an existing release. there's no apple certificate in the repo or its secrets; whoever installs it signs it.
+a `v*` tag builds the android app on github. the ipa is built on a mac, because github's own macs can keep a build waiting until it gives up. push the tag, then run `npm run release:ios`: it builds a clean copy of the tag for the version in `package.json`, checks the file and attaches it to the release. `npm run release:ios -- 1.2.0` does it for another version. it needs xcode and a signed in `gh`. there's no apple certificate in the repo or its secrets; whoever installs it signs it.
+
+without a mac, `gh workflow run ios-release.yml -f tag=v1.2.0` builds the same thing on github.
 
 `sh ios/ipa.sh` builds the same file into `ios/build/`.
