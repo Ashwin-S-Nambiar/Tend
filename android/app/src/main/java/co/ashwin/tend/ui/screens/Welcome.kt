@@ -55,7 +55,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -92,6 +93,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -187,11 +189,11 @@ private val STARS = listOf(
     Triple(0.68f, 0.44f, 1.1f), Triple(0.8f, 0.2f, 1.6f), Triple(0.92f, 0.52f, 1f), Triple(0.14f, 0.74f, 1f), Triple(0.88f, 0.76f, 1.2f),
 )
 
-private fun DrawScope.scene(k: Int, push: Float, floor: Float, reach: Float, up: Float = 1f, launch: Color = SKY[0]) {
+private fun DrawScope.scene(k: Int, push: Float, floor: Float, reach: Float, clear: Offset, up: Float = 1f, launch: Color = SKY[0]) {
     val w = size.width
     drawRect(if (up < 1f) lerp(launch, SKY[k], (up * 1.2f).coerceIn(0f, 1f)) else SKY[k])
     val r = orbSize(floor, reach)
-    val c = orbAt(k, push, floor, reach).let { it.copy(y = it.y - (1 - up) * (it.y + r + 20 * density)) }
+    val c = orbAt(k, push, floor, reach, clear).let { it.copy(y = it.y - (1 - up) * (it.y + r + 20 * density)) }
     val ground = floor + (1 - up) * (size.height - floor + 80 * density)
     if (k == LAST) {
         for ((x, y, s) in STARS) drawCircle(ORB[k], s * density, Offset(x * w, y * ground))
@@ -218,24 +220,25 @@ private fun DrawScope.scene(k: Int, push: Float, floor: Float, reach: Float, up:
 
 private fun DrawScope.orbSize(ground: Float, reach: Float) = minOf(reach * 0.17f, ground * 0.2f, 92 * density)
 
-private fun DrawScope.orbAt(k: Int, push: Float, ground: Float, reach: Float): Offset {
+private fun DrawScope.orbAt(k: Int, push: Float, ground: Float, reach: Float, clear: Offset): Offset {
     val t = PI.toFloat() * (ARC[k] + push)
-    return Offset(reach / 2 - cos(t) * minOf(reach * 0.36f, 260 * density), ground - sin(t) * ground * 0.74f)
+    val r = orbSize(ground, reach)
+    return Offset((reach / 2 - cos(t) * minOf(reach * 0.36f, 260 * density)).coerceAtLeast(if (clear.x > 0f) clear.x + r + 6 * density else -r), ground - sin(t) * minOf(ground * 0.74f, ground - r - clear.y - 12 * density).coerceAtLeast(0f))
 }
 
-private fun DrawScope.sky(pos: Float, ground: Float, reach: Float, up: Float, launch: Color) {
+private fun DrawScope.sky(pos: Float, ground: Float, reach: Float, clear: Offset, up: Float, launch: Color) {
     val at = pos.coerceIn(0f, LAST.toFloat())
     val i = at.toInt().coerceAtMost(LAST - 1)
     val f = at - i
-    scene(i, f * 0.1f, ground, reach, up, launch)
+    scene(i, f * 0.1f, ground, reach, clear, up, launch)
     if (f < 0.001f) return
-    val c = orbAt(i, f * 0.1f, ground, reach)
+    val c = orbAt(i, f * 0.1f, ground, reach, clear)
     val r = orbSize(ground, reach)
     val open = f * f * (3 - 2 * f)
     val far = hypot(maxOf(c.x, size.width - c.x), maxOf(c.y, size.height - c.y))
     val edge = r + (far - r) * open
     drawCircle(ORB[i], edge + 34 * density * sin(PI.toFloat() * open), c, alpha = 0.75f)
-    clipPath(Path().apply { addOval(Rect(c, edge)) }) { scene(i + 1, -0.12f * (1 - open), ground, reach) }
+    clipPath(Path().apply { addOval(Rect(c, edge)) }) { scene(i + 1, -0.12f * (1 - open), ground, reach, clear) }
 }
 
 @Composable
@@ -379,7 +382,7 @@ fun WelcomeScreen(juggler: Juggler, leaving: Boolean, launch: Color, finish: () 
     val stage: @Composable (Modifier) -> Unit = { m ->
         BoxWithConstraints(m, contentAlignment = Alignment.BottomCenter) {
             val room = maxHeight
-            val pip = (room * 0.86f).coerceIn(64.dp, if (step == LAST && room > 230.dp) 150.dp else 240.dp)
+            val pip = (room * 0.86f).coerceIn(64.dp, if (step == LAST && room > 230.dp && l.mode != Mode.Land) 150.dp else 240.dp)
             val size by animateDpAsState(pip, if (reduced) snap() else spring(0.8f, 260f), label = "pip")
             Pip(
                 mood,
@@ -387,7 +390,7 @@ fun WelcomeScreen(juggler: Juggler, leaving: Boolean, launch: Color, finish: () 
                     .onGloballyPositioned { Stage.welcome = it }
                     .graphicsLayer {
                         alpha = if (Stage.landed && !leaving || reduced) 1f else 0f
-                        translationY = hop.value * density
+                        translationY = hop.value * density * (size / 240.dp)
                         scaleX = 2f - squash.value
                         scaleY = squash.value
                         rotationZ = if (reduced) 0f else pull.value * -16f
@@ -400,8 +403,8 @@ fun WelcomeScreen(juggler: Juggler, leaving: Boolean, launch: Color, finish: () 
             if (room > 230.dp && l.mode != Mode.Land) AnimatedVisibility(
                 step == LAST && !leaving,
                 Modifier.align(Alignment.TopCenter).padding(horizontal = 16.dp).padding(top = 8.dp),
-                enter = if (reduced) fadeIn() else slideInVertically(spring(0.72f, 260f)) { -it * 2 } + fadeIn(tween(160)),
-                exit = if (reduced) fadeOut() else slideOutVertically(tween(180)) { -it } + fadeOut(tween(140)),
+                enter = if (reduced) fadeIn() else slideInVertically(spring(0.8f, 260f)) { -it / 5 } + scaleIn(spring(0.8f, 260f), 0.86f, TransformOrigin(0.5f, 0f)) + fadeIn(tween(160)),
+                exit = if (reduced) fadeOut() else scaleOut(tween(180), 0.86f, TransformOrigin(0.5f, 0f)) + fadeOut(tween(140)),
             ) { Preview(tried) { tried = true; Feels.haptic(Haptic.Success); Feels.sound(Sound.Taken) } }
         }
     }
@@ -442,7 +445,7 @@ fun WelcomeScreen(juggler: Juggler, leaving: Boolean, launch: Color, finish: () 
                                 "I’ll help you take your medicines on time. What should I call you?",
                                 "Doses can follow your meals and sleep. Set your usual times.",
                                 if (s.meds.isEmpty()) "Tablets, insulin, creams and more. Add one now or later." else "Add as many as you need. You can change them later.",
-                                if (ready) "I’ll ring at each time, and again if you miss it." else "I’ll ring at each time. Tap Taken up there to try it.",
+                                if (ready || l.mode == Mode.Land) "I’ll ring at each time, and again if you miss it." else "I’ll ring at each time. Try Taken up there.",
                             )[st],
                             body(16, 400, 1.45f, p.soft).copy(lineBreak = LineBreak.Paragraph),
                         )
@@ -570,6 +573,7 @@ fun WelcomeScreen(juggler: Juggler, leaving: Boolean, launch: Color, finish: () 
         translationY = Stage.fall
     }
     val sky = rememberLayerBackdrop()
+    val inset = WindowInsets.safeDrawing.let { Offset(it.getLeft(scale, LocalLayoutDirection.current).toFloat(), it.getTop(scale).toFloat()) }
     val shape = RoundedCornerShape(38.dp)
     val card = Modifier.glass(shape, blur = 22.dp, bend = 24.dp, shade = 0.16f) { lerp(Light.card, Dark.card, (pos.value - 2f).coerceIn(0f, 1f)).copy(alpha = 0.84f) }.clip(shape)
 
@@ -582,7 +586,7 @@ fun WelcomeScreen(juggler: Juggler, leaving: Boolean, launch: Color, finish: () 
             }),
     ) {
         Canvas(Modifier.fillMaxSize().daybreak(juggler).layerBackdrop(sky)) {
-            daylight(juggler) { sky(pos.value, if (ground > 0f) ground else size.height * 0.5f, if (l.mode == Mode.Land) size.width * 0.4f else size.width, up.value, launch) }
+            daylight(juggler) { sky(pos.value, if (ground > 0f) ground else size.height * 0.5f, if (l.mode == Mode.Land) size.width * 0.4f else size.width, inset, up.value, launch) }
         }
         val sides = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
         val topInset = WindowInsets.safeDrawing.only(WindowInsetsSides.Top)
@@ -603,7 +607,7 @@ fun WelcomeScreen(juggler: Juggler, leaving: Boolean, launch: Color, finish: () 
             Column(
                 Modifier
                     .then(if (l.phone) Modifier.fillMaxWidth().padding(horizontal = 8.dp).padding(bottom = if (nav > 32.dp) nav + 8.dp else 8.dp) else Modifier.windowInsetsPadding(bottomInset).padding(bottom = 32.dp).widthIn(max = 520.dp).fillMaxWidth())
-                    .heightIn(max = (l.heightDp - if (l.heightDp < 700) 116 else 190).dp)
+                    .heightIn(max = (l.heightDp - if (l.heightDp < 700) 116 else 232).dp)
                     .onGloballyPositioned { ground = it.positionInRoot().y }
                     .graphicsLayer { fall() }
                     .then(card)

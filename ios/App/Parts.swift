@@ -347,7 +347,7 @@ struct ToastHost: View {
         ZStack {
             if let t = router.toast {
                 ToastPill(toast: t, edge: edge)
-                    .transition(reduced ? .opacity : .move(edge: edge).combined(with: .opacity).combined(with: .scale(scale: 0.9)))
+                    .transition(reduced ? .opacity : (edge == .top ? AnyTransition.offset(y: -16) : .move(edge: edge)).combined(with: .opacity).combined(with: .scale(scale: 0.9)))
                     .id(t.id)
                     .task(id: t.id) {
                         try? await Task.sleep(for: .seconds(t.undo == nil ? 3 : 5))

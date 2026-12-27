@@ -9,6 +9,7 @@ private struct Sky: View, Animatable {
     var pos: Double
     var ground: CGFloat
     var reach: CGFloat
+    var clear = CGSize.zero
     var up = 1.0
     var launch = Palette.light.milk
 
@@ -20,9 +21,9 @@ private struct Sky: View, Animatable {
     var body: some View {
         Canvas { ctx, s in
             let at = min(max(pos, 0), 3), w = s.width, reach = min(reach, w)
-            let r = min(reach * 0.17, ground * 0.2, 92), rx = min(reach * 0.36, 260), ry = ground * 0.74
+            let r = min(reach * 0.17, ground * 0.2, 92), rx = min(reach * 0.36, 260), ry = max(0, min(ground * 0.74, ground - r - clear.height - 12))
             func disc(_ c: CGPoint, _ r: CGFloat) -> Path { Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: r * 2, height: r * 2)) }
-            func arc(_ t: Double) -> CGPoint { CGPoint(x: reach / 2 - cos(.pi * t) * rx, y: ground - sin(.pi * t) * ry) }
+            func arc(_ t: Double) -> CGPoint { CGPoint(x: max(reach / 2 - cos(.pi * t) * rx, clear.width > 0 ? clear.width + r + 6 : -r), y: ground - sin(.pi * t) * ry) }
             func orb(_ k: Int, _ push: Double) -> CGPoint { arc([0.24, 0.53, 0.82, 0.18][k] + push) }
             func hill(_ a: CGFloat, _ c1: (CGFloat, CGFloat), _ m: (CGFloat, CGFloat), _ c2: (CGFloat, CGFloat), _ e: CGFloat) -> Path {
                 Path { b in
@@ -142,6 +143,7 @@ struct Welcome: View {
     @State private var hop: CGFloat = 0
     @State private var squash: CGFloat = 1
     @State private var ground: CGFloat = 0
+    @State private var clear = CGSize.zero
     @State private var size = CGSize(width: 390, height: 800)
     @State private var talls: [Int: CGFloat] = [:]
     @State private var way: CGFloat = 1
@@ -165,7 +167,7 @@ struct Welcome: View {
 
     var body: some View {
         ZStack {
-            Sky(pos: pos, ground: ground > 0 ? ground : size.height * 0.5, reach: land ? size.width * 0.4 : size.width, up: router.arrived || leaving || reduced ? 1 : 0, launch: Juggle.ground)
+            Sky(pos: pos, ground: ground > 0 ? ground : size.height * 0.5, reach: land ? size.width * 0.4 : size.width, clear: clear, up: router.arrived || leaving || reduced ? 1 : 0, launch: Juggle.ground)
                 .animation(leaving ? nil : .spring(duration: 0.72, bounce: 0), value: router.arrived)
                 .modifier(Daybreak(juggler: juggler)).ignoresSafeArea().accessibilityHidden(true)
             if land {
@@ -183,6 +185,7 @@ struct Welcome: View {
         }
         .coordinateSpace(.named("welcome"))
         .onGeometryChange(for: CGSize.self) { $0.size } action: { if !typing || $0.width != size.width { size = $0 } }
+        .onGeometryChange(for: CGSize.self) { CGSize(width: $0.safeAreaInsets.leading, height: $0.safeAreaInsets.top) } action: { clear = $0 }
         .onTapGesture { typing = false }
         .onChange(of: typing) { if !typing { keep() } }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { n in
@@ -257,7 +260,7 @@ struct Welcome: View {
                     .opacity(router.landed && !leaving || reduced ? 1 : 0).animation(nil, value: leaving)
                     .scaleEffect(x: 2 - squash, y: squash, anchor: .bottom)
                     .rotationEffect(.degrees(reduced ? 0 : -16 * pull), anchor: .bottom)
-                    .offset(y: hop)
+                    .offset(y: hop * s / full)
                     .background { GeometryReader { q in Color.clear.onChange(of: q.frame(in: .global), initial: true) { _, f in
                         pip = f
                         if !router.landed, !leaving { router.stage = (f, .done) }
@@ -266,14 +269,14 @@ struct Welcome: View {
                     Preview(done: tried) { withAnimation(.snappy) { tried = true }; Feels.success(); Feels.sound(.taken) }
                         .frame(maxWidth: 420).padding(.horizontal, 16).padding(.top, 8)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                        .transition(reduced ? .opacity : .move(edge: .top).combined(with: .opacity))
+                        .transition(reduced ? .opacity : .offset(y: -20).combined(with: .scale(scale: 0.86, anchor: .top)).combined(with: .opacity))
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
             .animation(reduced ? nil : .spring(duration: 0.46, bounce: 0), value: room)
             .animation(.easeIn(duration: 0.2), value: leaving)
         }
-        .frame(minHeight: typing ? 72 : 84)
+        .frame(minHeight: typing ? 72 : short ? 84 : 132)
     }
 
     private var sheet: some View {
@@ -294,6 +297,7 @@ struct Welcome: View {
             }
             .scrollBounceBehavior(.basedOnSize).scrollIndicators(.hidden).scrollDismissesKeyboard(.interactively)
             .frame(maxHeight: land ? .infinity : talls[step] ?? talls.values.max() ?? 220)
+            .mask { VStack(spacing: 0) { Color.black; LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 14) } }
             .offset(x: -pull * size.width * 0.4).opacity(1 - min(0.8, abs(pull) * 1.1))
             if !alone { controls }
         }
@@ -320,7 +324,7 @@ struct Welcome: View {
                 "I’ll help you take your medicines on time. What should I call you?",
                 "Doses can follow your meals and sleep. Set your usual times.",
                 store.meds.isEmpty ? "Tablets, insulin, creams and more. Add one now or later." : "Add as many as you need. You can change them later.",
-                router.allowed ? "I’ll remind you at each time, and again if you miss it." : "I’ll remind you at each time. Tap Taken up there to try it.",
+                router.allowed || land ? "I’ll remind you at each time, and again if you miss it." : "I’ll remind you at each time. Tap Taken up there to try it.",
             ][step]).foregroundStyle(p.soft).fixedSize(horizontal: false, vertical: true).modifier(Rise(i: 1, from: 44 * way)) }
             switch step {
             case 0:
@@ -364,7 +368,7 @@ struct Welcome: View {
             default: EmptyView()
             }
         }
-        .padding(.top, alone ? 42 : 0).padding(.horizontal, 24).frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, alone ? 42 : 0).padding(.bottom, 14).padding(.horizontal, 24).frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var controls: some View {
@@ -376,7 +380,7 @@ struct Welcome: View {
             }
             if !land, !short, !pad, !typing { other }
         }
-        .padding(.horizontal, 24).padding(.top, 16).padding(.bottom, 20)
+        .padding(.horizontal, 24).padding(.top, 2).padding(.bottom, 20)
     }
 
     @ViewBuilder private var other: some View {
