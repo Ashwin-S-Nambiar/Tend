@@ -9,8 +9,15 @@ import co.ashwin.tend.ui.TitleRow
 import co.ashwin.tend.ui.LocalBottom
 import android.content.Context
 import android.content.Intent
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -226,6 +233,8 @@ object HistoryFilter {
     }
 }
 
+private data class View(val span: Span, val period: Period, val days: Map<String, List<Entry>>)
+
 enum class HistoryPart { All, Summary, Days }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -279,33 +288,45 @@ fun HistoryScreen(top: Dp, selected: String? = null, part: HistoryPart = History
             Wide(Modifier.padding(bottom = 12.dp)) {
                 CardBox {
                     Segmented("Time period", f.span, Span.entries.map { Opt(it, it.label) }, { f.span = it; f.back = 0 }, small = true)
-                    if (f.span == Span.Dates) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Box(Modifier.weight(1f)) { DateField("From", period.from, max = period.to, pattern = "d MMM yyyy") { f.from = it } }
-                        Box(Modifier.weight(1f)) { DateField("To", period.to, min = period.from, max = today, pattern = "d MMM yyyy") { f.to = it } }
-                    } else MonthNav(
-                        when {
-                            f.span == Span.Month -> fmtDay(period.from, "MMMM yyyy")
-                            f.back == 0 -> if (f.span == Span.Week) "Last 7 days" else "Last 3 months"
-                            else -> "${fmtDay(period.from, "d MMM")} to ${fmtDay(period.to, "d MMM")}"
-                        },
-                        canNext = f.back > 0,
-                        onPrev = { f.back += 1 },
-                        onNext = { f.back -= 1 },
-                        unit = if (f.span == Span.Week) "week" else if (f.span == Span.Month) "month" else "three months",
-                    )
-                    fun day(d: String): WeekDay {
-                        val list = byDay[d].orEmpty()
-                        return WeekDay(d, d > today, d == today, list.size, list.count { it.status == EntryStatus.Taken || it.status == EntryStatus.Skipped })
+                    val reduced = LocalReducedMotion.current
+                    val size = SizeTransform(clip = false) { _, _ -> if (reduced) snap() else spring(1f, 380f) }
+                    AnimatedContent(
+                        View(f.span, period, byDay), contentKey = { it.span == Span.Dates }, label = "range",
+                        transitionSpec = { fadeIn(tween(220, 80)) togetherWith fadeOut(tween(120)) using size },
+                    ) { v ->
+                        if (v.span == Span.Dates) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Box(Modifier.weight(1f)) { DateField("From", v.period.from, max = v.period.to, pattern = "d MMM yyyy") { f.from = it } }
+                            Box(Modifier.weight(1f)) { DateField("To", v.period.to, min = v.period.from, max = today, pattern = "d MMM yyyy") { f.to = it } }
+                        } else MonthNav(
+                            when {
+                                v.span == Span.Month -> fmtDay(v.period.from, "MMMM yyyy")
+                                v.period.to >= today -> if (v.span == Span.Week) "Last 7 days" else "Last 3 months"
+                                else -> "${fmtDay(v.period.from, "d MMM")} to ${fmtDay(v.period.to, "d MMM")}"
+                            },
+                            canNext = f.back > 0,
+                            onPrev = { f.back += 1 },
+                            onNext = { f.back -= 1 },
+                            unit = if (v.span == Span.Week) "week" else if (v.span == Span.Month) "month" else "three months",
+                        )
                     }
-                    when (f.span) {
-                        Span.Week -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (l.narrow) 2.dp else 6.dp)) {
-                            (0 until 7).forEach { i ->
-                                val d = day(addDays(period.from, i))
-                                Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { DayButton(d, d.day == selected, if (l.narrow) 34.dp else 44.dp, short = false) { open(d.day) } }
-                            }
+                    AnimatedContent(
+                        View(f.span, period, byDay), contentKey = { it.span to if (it.span == Span.Dates) null else it.period.from }, label = "period",
+                        transitionSpec = { fadeIn(tween(220, 80)) togetherWith fadeOut(tween(120)) using size },
+                    ) { v ->
+                        fun day(d: String): WeekDay {
+                            val list = v.days[d].orEmpty()
+                            return WeekDay(d, d > today, d == today, list.size, list.count { it.status == EntryStatus.Taken || it.status == EntryStatus.Skipped })
                         }
-                        Span.Month -> MonthGrid(period.from) { key -> MonthDay(day(key), key == selected) { open(key) } }
-                        else -> Bars(period, byDay)
+                        when (v.span) {
+                            Span.Week -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (l.narrow) 2.dp else 6.dp)) {
+                                (0 until 7).forEach { i ->
+                                    val d = day(addDays(v.period.from, i))
+                                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { DayButton(d, d.day == selected, if (l.narrow) 34.dp else 44.dp, short = false) { open(d.day) } }
+                                }
+                            }
+                            Span.Month -> MonthGrid(v.period.from) { key -> MonthDay(day(key), key == selected) { open(key) } }
+                            else -> Bars(v.period, v.days)
+                        }
                     }
                 }
             }
@@ -338,7 +359,7 @@ fun HistoryScreen(top: Dp, selected: String? = null, part: HistoryPart = History
         }
         if (days) log.forEach { (d, list) ->
             stickyHeader("h$d") {
-                Wide(Modifier.background(p.milk)) {
+                Wide(Modifier.animateItem(placementSpec = null).background(p.milk)) {
                     Row(Modifier.fillMaxWidth().tap(sink = 0.99f, label = "Open this day") { open(d) }.heightIn(min = 40.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         val r = relDay(d, today).replaceFirstChar { it.uppercase() }
                         Line(if (dayDiff(d, today) in 0..1) r else fmtDay(d, "EEEE, d MMMM"), display(15, 700, 1.25f, p.soft), Modifier.weight(1f).semantics { heading() })
@@ -347,7 +368,7 @@ fun HistoryScreen(top: Dp, selected: String? = null, part: HistoryPart = History
                 }
             }
             item("d$d") {
-                Wide(Modifier.animateItem().padding(bottom = 12.dp)) {
+                Wide(Modifier.animateItem(placementSpec = null).padding(bottom = 12.dp)) {
                     CardBox(padding = 6.dp) {
                         Ruled(gap = 1.dp, inset = 64.dp) { list.forEach { e -> EntryRow(e, medById(s.meds, e.medId)) { editing = e } } }
                     }

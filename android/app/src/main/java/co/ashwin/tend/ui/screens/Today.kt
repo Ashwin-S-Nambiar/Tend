@@ -91,6 +91,9 @@ import co.ashwin.tend.core.PrnRow
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -112,6 +115,7 @@ import co.ashwin.tend.ui.Kind
 import co.ashwin.tend.ui.Line
 import co.ashwin.tend.ui.LocalLayout
 import co.ashwin.tend.ui.LocalPalette
+import co.ashwin.tend.ui.LocalReducedMotion
 import co.ashwin.tend.ui.MedRow
 import co.ashwin.tend.ui.Mode
 import co.ashwin.tend.ui.Mood
@@ -188,7 +192,7 @@ fun TodayScreen(top: androidx.compose.ui.unit.Dp) {
                         }
                     }
                 }
-                Lists(t, focus)
+                Lists(t, focus, hold != null)
             }
         }
         return
@@ -216,7 +220,7 @@ fun TodayScreen(top: androidx.compose.ui.unit.Dp) {
                         onTakeVisible = { co.ashwin.tend.ui.Chrome.takeVisible = it },
                     ) else AllDoneCard(t)
                 }
-                Lists(t, focus)
+                Lists(t, focus, hold != null)
                 if (l.mode == Mode.Tab || l.mode == Mode.Lap) YourMedicines(t)
             }
         }
@@ -455,14 +459,14 @@ private fun AllDoneCard(t: TodayModel, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun Lists(t: TodayModel, focus: Slot?) {
+private fun Lists(t: TodayModel, focus: Slot?, held: Boolean) {
     val l = LocalLayout.current
     val s = rememberStored()
-    val later = t.later.filter { it != focus }
+    val later = t.slots.filter { it != focus && (it in t.later || held && it == t.focus) }
     val past = t.past.filter { it != focus }
     val cols = if (l.mode == Mode.Phone || l.mode == Mode.Land) 1 else 2
     if (t.missed.isNotEmpty()) MissedList(t.missed, t.meds, t.today, cols)
-    if (later.isNotEmpty()) Section("Later today") { Grid(cols, later) { SlotRow(it, t.meds) } }
+    if (later.isNotEmpty()) Section("Later today") { Slots(cols, t.slots, later, t.meds) }
     val low = if (s.settings.refillAlerts) t.low else emptyList()
     if (!l.panel) {
         if (cols == 2 && t.prn.size == 1 && t.courses.size == 1) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -474,7 +478,7 @@ private fun Lists(t: TodayModel, focus: Slot?) {
         }
         if (low.isNotEmpty()) Section("Running low") { Grid(cols, low) { LowRow(it.med, it.info.days ?: 0, it.info.count) } }
     }
-    if (past.isNotEmpty()) Section("Earlier today") { Grid(cols, past) { SlotRow(it, t.meds) } }
+    if (past.isNotEmpty()) Section("Earlier today") { Slots(cols, t.slots, past, t.meds) }
 }
 
 @Composable
@@ -571,6 +575,30 @@ private fun Section(title: String, content: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         H2(title, Modifier.arrive())
         content()
+    }
+}
+
+@Composable
+private fun Slots(cols: Int, all: List<Slot>, shown: List<Slot>, meds: List<Medicine>) {
+    val reduced = LocalReducedMotion.current
+    if (cols > 1) AnimatedContent(
+        shown, contentKey = { list -> list.map { it.key } }, label = "slots",
+        transitionSpec = { fadeIn(tween(220, 80)) togetherWith fadeOut(tween(120)) using SizeTransform(clip = false) { _, _ -> if (reduced) snap() else spring(1f, 380f) } },
+    ) { list -> Grid(cols, list) { SlotRow(it, meds) } }
+    else Column(Modifier.layout { m, c ->
+        val gap = 8.dp.roundToPx()
+        val pl = m.measure(c)
+        layout(pl.width, (pl.height - gap).coerceAtLeast(0)) { pl.place(0, 0) }
+    }) {
+        all.forEach { slot ->
+            androidx.compose.runtime.key(slot.key) {
+                AnimatedVisibility(
+                    slot in shown,
+                    enter = if (reduced) fadeIn(tween(160)) else expandVertically(spring(1f, 380f), clip = false) + fadeIn(tween(220, 80)),
+                    exit = if (reduced) fadeOut(tween(120)) else shrinkVertically(spring(1f, 380f), clip = false) + fadeOut(tween(120)),
+                ) { Box(Modifier.arrive().padding(bottom = 8.dp)) { SlotRow(slot, meds) } }
+            }
+        }
     }
 }
 

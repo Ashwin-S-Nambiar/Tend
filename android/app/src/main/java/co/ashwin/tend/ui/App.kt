@@ -144,7 +144,7 @@ fun animatePalette(target: Palette): Palette {
 @Composable
 fun blend(on: Boolean, yes: Color, no: Color, ms: Int = 150): Color {
     val f by animateFloatAsState(if (on) 1f else 0f, tween(ms), label = "blend")
-    return lerp(no, yes, f)
+    return lerp(if (no.alpha == 0f) yes.copy(alpha = 0f) else no, if (yes.alpha == 0f) no.copy(alpha = 0f) else yes, f)
 }
 
 @Composable
@@ -335,8 +335,8 @@ private fun Screens(layout: Layout, top: Dp) {
             val from = initialState
             val to = targetState
             val deeper = Nav.depth(to) - Nav.depth(from)
-            fun drift(way: Int) = (slideInHorizontally(Along) { glide * way } + fadeIn(tween(Span * 6 / 10, easing = LinearEasing))) togetherWith
-                (slideOutHorizontally(Along) { -glide * way } + fadeOut(tween(Span / 2, easing = LinearEasing)))
+            fun drift(way: Int) = (slideInHorizontally(Along) { glide * way } + fadeIn(tween(Span / 2, Span / 6, LinearEasing))) togetherWith
+                (slideOutHorizontally(Along) { -glide * way } + fadeOut(tween(Span / 4, easing = LinearEasing)))
             val move = when {
                 reduced -> fadeIn(tween(Span, easing = LinearEasing)) togetherWith fadeOut(tween(Span / 2, easing = LinearEasing))
                 from.tab != to.tab -> drift(if (to.tab.ordinal > from.tab.ordinal) 1 else -1)
@@ -367,12 +367,14 @@ private fun Screens(layout: Layout, top: Dp) {
                     }
                 },
         ) {
-            when (r) {
+            if (layout.split && place(r) == Route.Medicines) MedicinesSplit((r as? Route.Medicine)?.id, top)
+            else if (layout.split && place(r) == Route.History) HistorySplit((r as? Route.Day)?.date, top)
+            else when (r) {
                 Route.Today -> TodayScreen(top)
-                Route.Medicines -> if (layout.split) MedicinesSplit(null, top) else MedicinesScreen(top)
-                is Route.Medicine -> if (layout.split) MedicinesSplit(r.id, top) else MedicineDetail(r.id, top)
-                Route.History -> if (layout.split) HistorySplit(null, top) else HistoryScreen(top)
-                is Route.Day -> if (layout.split) HistorySplit(r.date, top) else DayView(r.date, top, page = true)
+                Route.Medicines -> MedicinesScreen(top)
+                is Route.Medicine -> MedicineDetail(r.id, top)
+                Route.History -> HistoryScreen(top)
+                is Route.Day -> DayView(r.date, top, page = true)
                 Route.You -> YouScreen(top)
                 Route.MealTimes -> MealTimesScreen(top)
             }
@@ -456,7 +458,7 @@ private fun TabBar() {
     val cell = with(density) { (width / n).toDp() }
     val rest = cell * Tab.entries.indexOf(Nav.tab)
     val at = finger?.let { with(density) { (it - width / n / 2f).coerceIn(0f, width - width / n.toFloat()).toDp() } } ?: rest
-    val x by animateDpAsState(at, if (reduced) tween(0) else spring(0.8f, if (finger != null) 1600f else 480f), label = "tab")
+    val x by animateDpAsState(at, if (reduced) tween(0) else if (finger != null) spring(0.8f, 1600f) else spring(1f, 480f), label = "tab")
     val swell by animateFloatAsState(if (finger != null && !reduced) 1.08f else 1f, spring(0.6f, 500f), label = "swell")
     Box(Modifier.fillMaxWidth().height(BarHeight).glass(CircleShape).padding(4.dp)) {
         if (width > 0) Box(

@@ -74,22 +74,30 @@ struct TodayView: View {
     private var grid: [GridItem] { Array(repeating: GridItem(.flexible(), spacing: 10), count: roomy ? 2 : 1) }
 
     @ViewBuilder private var lists: some View {
-        let later = t.later.filter { $0.key != focus?.key }
+        let next = held == nil ? nil : t.focus?.key
+        let coming = Set(t.later.map(\.key) + [next].compactMap(\.self)).subtracting([focus?.key].compactMap(\.self))
+        let later = t.slots.filter { coming.contains($0.key) }
         let past = t.past.filter { $0.key != focus?.key }
         if !t.missed.isEmpty { MissedList(slots: t.missed, today: t.today, columns: grid).modifier(Arrive()) }
-        if !later.isEmpty { section("Later today") { ForEach(later) { SlotRow(slot: $0, meds: t.meds).modifier(Arrive()) } } }
+        if !later.isEmpty { section("Later today") { seats(later) } }
         if side == 0 {
             if !t.prn.isEmpty { section("When needed") { ForEach(t.prn) { PrnCard(row: $0).modifier(Arrive()) } } }
             if store.settings.refillAlerts, !t.low.isEmpty { section("Running low") { ForEach(t.low) { LowCard(row: $0).modifier(Arrive()) } } }
             if !t.courses.isEmpty { section("Courses") { ForEach(t.courses) { CourseCard(row: $0).modifier(Arrive()) } } }
         }
-        if !past.isEmpty { section("Earlier today") { ForEach(past) { SlotRow(slot: $0, meds: t.meds).modifier(Arrive()) } } }
+        if !past.isEmpty { section("Earlier today") { seats(past) } }
         if roomy {
             VStack(spacing: 10) {
                 Heading("Your medicines")
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 10) { ForEach(t.meds) { MedTile(med: $0, today: t.today) } }
             }
             .modifier(Arrive())
+        }
+    }
+
+    private func seats(_ slots: [Slot]) -> some View {
+        ForEach(slots.enumerated().map { Seat(id: roomy ? "\($0.offset) \($0.element.key)" : $0.element.key, slot: $0.element) }) { seat in
+            SlotRow(slot: seat.slot, meds: t.meds).modifier(Arrive()).transition(.opacity)
         }
     }
 
@@ -139,6 +147,11 @@ struct TodayView: View {
             .padding(24).frame(maxWidth: .infinity).containerRelativeFrame(.vertical, alignment: .center)
         }
     }
+}
+
+private struct Seat: Identifiable {
+    var id: String
+    var slot: Slot
 }
 
 struct DueCard: View {

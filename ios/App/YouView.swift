@@ -160,7 +160,7 @@ private struct TravelRows: View {
     var body: some View {
         let t = store.settings.travel
         let here = Clock.deviceZone().identifier
-        Toggle(isOn: Binding(get: { t.keepHome }, set: { v in store.settings { $0.travel.mode = v ? "home" : "local" } })) {
+        Toggle(isOn: Binding(get: { t.keepHome }, set: { v in withAnimation { store.settings { $0.travel.mode = v ? "home" : "local" } } })) {
             SettingLine(title: "Keep home time", hint: t.keepHome ? "Doses stay on \(zoneName(t.home)) time" : "Doses follow local time", icon: .icGlobe)
         }
         .tint(p.pipDeep)

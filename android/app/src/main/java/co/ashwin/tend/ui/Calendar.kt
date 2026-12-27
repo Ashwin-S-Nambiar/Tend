@@ -1,5 +1,7 @@
 package co.ashwin.tend.ui
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -70,11 +72,9 @@ fun MonthNav(title: String, canNext: Boolean, onPrev: () -> Unit, onNext: () -> 
         Box(Modifier.alpha(if (canPrev) 1f else 0f)) {
             if (canPrev) IconBtn(Ic.Back, "Earlier $unit", tone = null, onClick = onPrev) else Box(Modifier.size(46.dp))
         }
-        Txt(
-            title,
-            body(17, 700, 1.3f, p.ink).copy(textAlign = TextAlign.Center),
-            Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite },
-        )
+        Crossfade(title, Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }, tween(200), label = "title") {
+            Txt(it, body(17, 700, 1.3f, p.ink).copy(textAlign = TextAlign.Center), Modifier.fillMaxWidth())
+        }
         if (canNext) IconBtn(Ic.Next, "Later $unit", tone = null, onClick = onNext) else Box(Modifier.size(46.dp))
     }
 }

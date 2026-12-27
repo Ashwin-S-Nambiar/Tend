@@ -60,20 +60,37 @@ private final class Glide: NSObject, UIViewControllerAnimatedTransitioning {
             to.frame = context.finalFrame(for: next)
             ground.addSubview(to)
             ground.layoutIfNeeded()
-            to.alpha = 0
-            to.transform = CGAffineTransform(translationX: shift, y: 0)
         }
-        UIView.animate(withDuration: still ? 0.18 : 0.22, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) { to.alpha = 1 }
-        UIView.animate(withDuration: 0.1, delay: 0.14, options: [.curveLinear, .allowUserInteraction]) { from.alpha = 0 }
-        UIView.animate(springDuration: transitionDuration(using: context), bounce: 0, options: .allowUserInteraction) {
-            to.transform = .identity
-            from.transform = CGAffineTransform(translationX: -shift, y: 0)
-        } completion: { _ in
-            from.transform = .identity
-            from.alpha = 1
-            to.transform = .identity
-            to.frame = context.finalFrame(for: next)
+        let live = from.layer.presentation()
+        let left = live?.value(forKeyPath: "transform.translation.x") as? CGFloat ?? 0
+        play(on: to.layer, slide: (shift, 0), fade: (0, 1), over: 0.2, after: 0.07)
+        play(on: from.layer, slide: (left, left - shift), fade: (live?.opacity ?? 1, 0), over: 0.1, after: 0)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
             context.completeTransition(!context.transitionWasCancelled)
+            from.layer.removeAnimation(forKey: Self.key)
         }
+    }
+
+    private static let key = "glide"
+
+    private func play(on layer: CALayer, slide: (CGFloat, CGFloat), fade: (Float, Float), over: TimeInterval, after: TimeInterval) {
+        let move = CASpringAnimation(perceptualDuration: transitionDuration(using: nil), bounce: 0)
+        move.keyPath = "transform.translation.x"
+        move.fromValue = slide.0
+        move.toValue = slide.1
+        move.duration = move.settlingDuration
+        let blend = CABasicAnimation(keyPath: "opacity")
+        blend.fromValue = fade.0
+        blend.toValue = fade.1
+        blend.beginTime = after
+        blend.duration = over
+        blend.timingFunction = CAMediaTimingFunction(name: .linear)
+        blend.fillMode = .both
+        let group = CAAnimationGroup()
+        group.animations = [move, blend]
+        group.duration = move.duration
+        group.fillMode = .both
+        group.isRemovedOnCompletion = slide.1 == 0
+        layer.add(group, forKey: Self.key)
     }
 }

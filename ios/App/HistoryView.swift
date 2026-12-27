@@ -78,59 +78,69 @@ private struct HistoryList: View {
         let f = router.filter
         let shown = mine.filter { f.status == nil ? $0.status != .ahead : $0.status == f.status }
         let days = Dictionary(grouping: shown, by: \.day).sorted { $0.key > $1.key }
-        List {
-            if part != .days { Section {
-                VStack(spacing: 16) {
-                    Picker("Time period", selection: $router.filter.span.animation(.smooth)) { ForEach(HistorySpan.allCases) { Text($0.rawValue).tag($0) } }
-                        .pickerStyle(.segmented).labelsHidden()
-                    if f.span == .dates { dates } else { stepper }
-                    overview
-                }
-                .padding(.vertical, 6).listRowBackground(p.card)
-            }
-            Section {
-                HStack(spacing: 10) { ForEach([EntryStatus.taken, .skipped, .missed], id: \.self) { count($0) } }
-                    .listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
-            }
-            .listSectionMargins(.vertical, 0) }
-            if part != .summary { if let med = f.med.flatMap(store.meds.find) {
-                Section {
-                    HStack(spacing: 12) {
-                        PillChip(med, size: 36)
-                        Text(med.name).font(.display(16, .bold)).oneLine()
-                        Spacer()
-                        Button("Show all") { withAnimation(.smooth) { router.filter.med = nil } }.font(.display(15, .bold)).foregroundStyle(p.pipInk).buttonStyle(.plain)
+        ScrollView {
+            VStack(spacing: 0) {
+                if part != .days {
+                    VStack(spacing: 16) {
+                        Picker("Time period", selection: $router.filter.span.animation(.smooth)) { ForEach(HistorySpan.allCases) { Text($0.rawValue).tag($0) } }
+                            .pickerStyle(.segmented).labelsHidden()
+                        ZStack(alignment: .top) { if f.span == .dates { dates.transition(.swap) } else { stepper.transition(.swap) } }
+                        ZStack(alignment: .top) { overview.id("\(f.span.rawValue) \(f.span == .dates ? "" : period.from)").transition(.swap) }
                     }
-                    .listRowBackground(p.card)
+                    .padding(.horizontal, 20).padding(.vertical, 21).background(p.card, in: .rect(cornerRadius: 26))
+                    HStack(spacing: 10) { ForEach([EntryStatus.taken, .skipped, .missed], id: \.self) { count($0) } }.padding(.top, 8)
                 }
-            }
-            if days.isEmpty {
-                VStack(spacing: 8) {
-                    Pip(.idle, size: 80, poke: true)
-                    Text(f.status == .missed ? "Nothing left unlogged here." : "Nothing logged in this period.").foregroundStyle(p.soft)
-                }
-                .frame(maxWidth: .infinity).padding(.vertical, 20).listRowBackground(Color.clear)
-            }
-            ForEach(days, id: \.key) { day, list in
-                Section {
-                    ForEach(list) { EntryRow(entry: $0, editing: $editing) }
-                } header: {
-                    Button { router.history = [day] } label: {
-                        HStack {
-                            Text((0...1).contains(dayDiff(day, today)) ? relDay(day, today).capitalizedFirst : fmtDay(day, "EEEE, d MMMM")).font(.display(16, .bold)).oneLine()
-                            Spacer()
-                            Glyph(.icNext, size: 15)
+                if part != .summary {
+                    ZStack(alignment: .top) {
+                        LazyVStack(spacing: 0) {
+                            if let med = f.med.flatMap(store.meds.find) {
+                                HStack(spacing: 12) {
+                                    PillChip(med, size: 36)
+                                    Text(med.name).font(.display(16, .bold)).oneLine()
+                                    Spacer()
+                                    Button("Show all") { withAnimation(.smooth) { router.filter.med = nil } }.font(.display(15, .bold)).foregroundStyle(p.pipInk).buttonStyle(.plain)
+                                }
+                                .padding(.horizontal, 20).padding(.vertical, 12).background(p.card, in: .rect(cornerRadius: 26))
+                                .padding(.top, 14)
+                            }
+                            if days.isEmpty {
+                                VStack(spacing: 8) {
+                                    Pip(.idle, size: 80, poke: true)
+                                    Text(f.status == .missed ? "Nothing left unlogged here." : "Nothing logged in this period.").foregroundStyle(p.soft)
+                                }
+                                .frame(maxWidth: .infinity).padding(.top, 45).padding(.bottom, 31)
+                            }
+                            ForEach(days, id: \.key) { day, list in
+                                VStack(spacing: 0) {
+                                    Button { router.history = [day] } label: {
+                                        HStack {
+                                            Text((0...1).contains(dayDiff(day, today)) ? relDay(day, today).capitalizedFirst : fmtDay(day, "EEEE, d MMMM")).font(.display(16, .bold)).oneLine()
+                                            Spacer()
+                                            Glyph(.icNext, size: 15)
+                                        }
+                                        .foregroundStyle(p.soft).padding(.horizontal, 20).padding(.top, day == days.first?.key ? 17 : 24).padding(.bottom, 10).contentShape(.rect)
+                                    }
+                                    .buttonStyle(.plain).accessibilityAddTraits(.isHeader).accessibilityHint("Opens this day")
+                                    VStack(spacing: 0) {
+                                        ForEach(list) { e in
+                                            EntryRow(entry: e, editing: $editing)
+                                            if e.id != list.last?.id { Divider().padding(.leading, 64).padding(.trailing, 20) }
+                                        }
+                                    }
+                                    .background(p.card).clipShape(.rect(cornerRadius: 26))
+                                }
+                            }
+                            if part == .all, f.med == nil { byMedicine }
                         }
-                        .foregroundStyle(p.soft).contentShape(.rect)
+                        .id("\(period.from) \(period.to) \(f.med ?? "") \(f.status?.rawValue ?? "")").transition(.swap)
                     }
-                    .buttonStyle(.plain).accessibilityHint("Opens this day")
                 }
+                if part == .summary, f.med == nil { byMedicine }
             }
-            }
-            if part != .days, f.med == nil { byMedicine }
+            .padding(.bottom, 32)
         }
-        .listStyle(.insetGrouped).listSectionSpacing(14)
-        .scrollContentBackground(.hidden).background(p.milk)
+        .modifier(Swipes())
+        .background(p.milk)
         .modifier(ListSides()).modifier(TopInset(on: part != .all, rest: 8, lift: part == .days ? 0 : 28))
     }
 
@@ -153,7 +163,7 @@ private struct HistoryList: View {
         }
         return HStack {
             step(.icBack, "Earlier", 1)
-            Text(title).font(.display(17, .bold)).oneLine().frame(maxWidth: .infinity).contentTransition(.numericText())
+            Text(title).font(.display(17, .bold)).oneLine().frame(maxWidth: .infinity).contentTransition(.opacity)
             step(.icNext, "Later", -1).disabled(f.back == 0).opacity(f.back == 0 ? 0.25 : 1)
         }
     }
@@ -249,27 +259,40 @@ private struct HistoryList: View {
     @ViewBuilder private var byMedicine: some View {
         let meds = store.meds.active.filter { !$0.schedule.isPrn }
         if !meds.isEmpty {
-            Section {
-                ForEach(meds) { m in
-                    let t = Tally(all.filter { $0.medId == m.id })
-                    Button { withAnimation(.smooth) { router.filter.med = m.id } } label: {
-                        HStack(spacing: 12) {
-                            PillChip(m)
-                            VStack(alignment: .leading, spacing: 6) {
-                                HStack {
-                                    Text(m.name).font(.ui(16, .semibold)).noteLines()
-                                    Spacer(minLength: 8)
-                                    Text(t.percent == nil ? "Nothing due" : "\(t.taken) of \(t.total)").font(.ui(14)).foregroundStyle(p.soft).oneLine()
+            VStack(spacing: 0) {
+                Text("By medicine").font(.display(16, .bold)).foregroundStyle(p.soft).oneLine().accessibilityAddTraits(.isHeader)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 20).padding(.top, 17).padding(.bottom, 10)
+                VStack(spacing: 0) {
+                    ForEach(meds) { m in
+                        let t = Tally(all.filter { $0.medId == m.id })
+                        Button { withAnimation(.smooth) { router.filter.med = m.id } } label: {
+                            HStack(spacing: 12) {
+                                PillChip(m)
+                                VStack(alignment: .leading, spacing: 6) {
+                                    HStack {
+                                        Text(m.name).font(.ui(16, .semibold)).noteLines()
+                                        Spacer(minLength: 8)
+                                        Text(t.percent == nil ? "Nothing due" : "\(t.taken) of \(t.total)").font(.ui(14)).foregroundStyle(p.soft).oneLine()
+                                    }
+                                    ProgressView(value: Double(t.percent ?? 0), total: 100).tint(p.pip)
                                 }
-                                ProgressView(value: Double(t.percent ?? 0), total: 100).tint(p.pip)
                             }
+                            .padding(.horizontal, 20).padding(.vertical, 15).contentShape(.rect)
                         }
-                        .contentShape(.rect)
+                        .buttonStyle(.plain)
+                        if m.id != meds.last?.id { Divider().padding(.leading, 72).padding(.trailing, 20) }
                     }
-                    .buttonStyle(.plain).listRowBackground(p.card)
                 }
-            } header: { Text("By medicine").font(.display(16, .bold)).foregroundStyle(p.soft).oneLine() }
+                .background(p.card, in: .rect(cornerRadius: 26))
+            }
+            .transition(.swap)
         }
+    }
+}
+
+private struct Swipes: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 27, *) { content.swipeActionsContainer() } else { content }
     }
 }
 
@@ -298,19 +321,28 @@ struct EntryRow: View {
                 .layoutPriority(1)
                 StatusDot(status: entry.status)
             }
+            .padding(EdgeInsets(top: 9, leading: 12, bottom: 9, trailing: 14))
             .contentShape(.rect).foregroundStyle(p.ink)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).background(p.card)
         .listRowBackground(p.card)
-        .listRowInsets(EdgeInsets(top: 9, leading: 12, bottom: 9, trailing: 14))
-        .swipeActions(edge: .leading, allowsFullSwipe: true) {
-            if !entry.prn, entry.status != .taken { Button("Taken", image: .icCheck) { router.act(record(store.state.book, entry, .taken)) }.tint(p.pipDeep) }
-        }
-        .swipeActions(edge: .trailing) {
-            if entry.status == .taken || entry.status == .skipped { Button("Clear", image: .icTrash, role: .destructive) { router.act(erase(store.state.book, entry)) } }
-            if !entry.prn, entry.status != .skipped { Button("Skip", image: .icSkip) { router.act(record(store.state.book, entry, .skipped)) }.tint(p.soft) }
-        }
+        .listRowInsets(EdgeInsets())
+        .swipeActions(edge: .leading, allowsFullSwipe: true) { taken.foregroundStyle(.white) }
+        .swipeActions(edge: .trailing) { clear.foregroundStyle(.white); skip.foregroundStyle(.white) }
+        .contextMenu { taken; skip; clear }
         .accessibilityElement(children: .combine).accessibilityAddTraits(.isButton).accessibilityHint("Changes this entry")
+    }
+
+    @ViewBuilder private var taken: some View {
+        if !entry.prn, entry.status != .taken { Button("Taken", image: .icCheck) { router.act(record(store.state.book, entry, .taken)) }.tint(p.pipDeep) }
+    }
+
+    @ViewBuilder private var clear: some View {
+        if entry.status == .taken || entry.status == .skipped { Button("Clear", image: .icTrash, role: .destructive) { router.act(erase(store.state.book, entry)) }.tint(p.danger) }
+    }
+
+    @ViewBuilder private var skip: some View {
+        if !entry.prn, entry.status != .skipped { Button("Skip", image: .icSkip) { router.act(record(store.state.book, entry, .skipped)) }.tint(p.soft) }
     }
 }
 

@@ -14,7 +14,7 @@ struct MedicinesView: View {
             HStack(spacing: 0) {
                 list
                 if wide, let id = router.medicines.last ?? store.meds.active.first?.id {
-                    MedicineDetail(id: id, beside: true).id(id).frame(width: width * 0.54).transition(.opacity)
+                    ZStack { MedicineDetail(id: id, beside: true).id(id).transition(.swap) }.frame(width: width * 0.54)
                 }
             }
             .background(p.milk)
@@ -59,7 +59,7 @@ struct MedicinesView: View {
         let info = stockInfo(med, store.routines, today)
         let c = courseDay(med, today)
         let on = wide && (router.medicines.last ?? store.meds.active.first?.id) == med.id
-        return Button { router.medicines = [med.id] } label: {
+        return Button { withAnimation(wide ? .smooth(duration: 0.3) : nil) { router.medicines = [med.id] } } label: {
             HStack(spacing: 12) {
                 PillChip(med, size: 48)
                 VStack(alignment: .leading, spacing: 1) {
