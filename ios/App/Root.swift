@@ -118,7 +118,6 @@ struct Shell: View {
             ForEach(Page.allCases) { page in
                 Tab(page.rawValue, image: page.icon(router.page == page), value: page) {
                     screen(page, t)
-                        .background { if page == .today { TabGlide() } }
                         .safeAreaInset(edge: .bottom) {
                             if roomy, page != .today, let due {
                                 DueBar(slot: due, solid: true).frame(width: 400, height: 64).glassEffect(.regular, in: .capsule).padding(.bottom, 12)

@@ -111,7 +111,10 @@ import co.ashwin.tend.ui.LocalReducedMotion
 import co.ashwin.tend.ui.MonthGrid
 import co.ashwin.tend.ui.MonthNav
 import co.ashwin.tend.ui.Mood
+import co.ashwin.tend.ui.Name
+import co.ashwin.tend.ui.NameLine
 import co.ashwin.tend.ui.Nav
+import co.ashwin.tend.ui.Note
 import co.ashwin.tend.ui.Opt
 import co.ashwin.tend.ui.PillChip
 import co.ashwin.tend.ui.Pip
@@ -482,7 +485,7 @@ private fun StatusDot(status: EntryStatus) {
 private fun EntryRow(e: Entry, med: Medicine?, onClick: () -> Unit) {
     val p = LocalPalette.current
     var hold by remember { mutableStateOf(false) }
-    val drift = if (e.prn || e.status != EntryStatus.Taken) "" else e.at?.let { fmtDrift(e.due, it) }?.let { " · $it" } ?: ""
+    val drift = if (e.prn || e.status != EntryStatus.Taken) null else e.at?.let { fmtDrift(e.due, it) }
     val logged = e.status == EntryStatus.Taken || e.status == EntryStatus.Skipped
     val taken = { act(record(Repo.now.data, e, DoseStatus.Taken)) }
     val skipped = { act(record(Repo.now.data, e, DoseStatus.Skipped)) }
@@ -509,8 +512,8 @@ private fun EntryRow(e: Entry, med: Medicine?, onClick: () -> Unit) {
     ) {
         med?.let { PillChip(it.look, it.form) }
         Column(Modifier.weight(1f)) {
-            Line(e.name, body(16, 600, 1.25f, p.ink))
-            Line((med?.let { medicineDose(it, e.amount) } ?: "") + if (e.prn) " · when needed" else " · due ${fmtTime(e.due)}$drift", body(13, 400, 1.35f, p.soft))
+            NameLine(e.name, med?.let { medicineDose(it, e.amount) } ?: "", body(16, 600, 1.25f, p.ink))
+            Note(if (e.prn) "when needed" else listOfNotNull("due ${fmtTime(e.due)}", drift).joinToString(" · "), body(13, 400, 1.35f, p.soft))
         }
         Column(horizontalAlignment = Alignment.End) {
             Line(e.status.label, body(14, 600, 1.3f, if (e.status == EntryStatus.Taken) p.pipInk else p.soft))
@@ -539,9 +542,9 @@ private fun EntrySheet(entry: Entry?, onDone: () -> Unit) {
             Row(Modifier.padding(top = 4.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 med?.let { PillChip(it.look, it.form, size = 52.dp, pill = 32.dp) }
                 Column(Modifier.weight(1f)) {
-                    Line("${fmtDay(e.day, "EEEE, d MMMM")}${if (e.prn) "" else " · due ${fmtTime(e.due)}"}", display(14, 700, 1.25f, p.pipInk))
-                    Line(e.name, display(24, 800, 1.1f, p.ink), Modifier.semantics { heading() })
-                    Line(
+                    Note("${fmtDay(e.day, "EEEE, d MMMM")}${if (e.prn) "" else " · due ${fmtTime(e.due)}"}", display(14, 700, 1.25f, p.pipInk))
+                    Name(e.name, display(24, 800, 1.1f, p.ink), Modifier.semantics { heading() })
+                    Note(
                         listOfNotNull(med?.let { medicineDose(it, e.amount) }, if (e.status == EntryStatus.Taken && e.at != null) "taken at ${fmtTime(e.at)}" else e.status.label.lowercase()).joinToString(" · "),
                         body(15, 400, 1.35f, p.soft),
                     )
@@ -583,7 +586,7 @@ private fun PerMedicine(all: List<Entry>) {
                 ) {
                     PillChip(m.look, m.form)
                     Column(Modifier.weight(1f)) {
-                        Line(m.name, body(16, 600, 1.3f, p.ink))
+                        Name(m.name, body(16, 600, 1.3f, p.ink))
                         Box(Modifier.padding(top = 4.dp).fillMaxWidth().height(6.dp).background(p.line, CircleShape)) {
                             Box(Modifier.fillMaxWidth((t.percent ?: 0) / 100f).height(6.dp).background(p.pip, CircleShape))
                         }

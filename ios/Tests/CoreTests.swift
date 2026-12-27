@@ -250,6 +250,12 @@ private let metformin = with { $0.id = "m"; $0.name = "Metformin"; $0.schedule =
         #expect(medicineDose(with { $0.amount = 0.5 }) == "½ tablet")
         #expect(medicineDose(with { $0.form = .liquid; $0.amount = 5 }) == "5 ml")
         #expect(doseLine(with { $0.strength = Strength(value: 500, unit: .mg); $0.food = .after }) == "500 mg · 1 tablet · after food")
+        let split = with { $0.strength = Strength(value: 500, unit: .mg); $0.food = .after }
+        #expect(doseText(split) == "1 tablet")
+        #expect(doseNote(split, extra: "day 3 of 5") == "500 mg · after food · day 3 of 5")
+        #expect(doseNote(with { $0.strength = nil; $0.food = nil }) == "")
+        #expect(keepTogether("due 8:30 AM · 1 h 42 min after") == "due\u{a0}8:30\u{a0}AM\u{a0}· 1\u{a0}h\u{a0}42\u{a0}min\u{a0}after")
+        #expect(keepTogether("the back of the upper left arm") == "the back of the upper left arm")
     }
 
     @Test func `schedules in plain words`() {
@@ -258,6 +264,8 @@ private let metformin = with { $0.id = "m"; $0.name = "Metformin"; $0.schedule =
         #expect(scheduleText(.daily([di(), br()])) == "Every day, at breakfast and dinner")
         #expect(scheduleText(.daily([br(-15), di(-15), bed])) == "Every day, 15 min before breakfast and dinner, and at bedtime")
         #expect(scheduleText(.weekdays([6], [br()])) == "Saturdays, at breakfast")
+        #expect(midLine(.weekdays([6], [br()])) == "Saturdays")
+        #expect(midLine(.daily([br(), br()])) == "twice a day")
     }
 
     @Test func `shorthand`() {

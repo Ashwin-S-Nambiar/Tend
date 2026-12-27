@@ -501,8 +501,8 @@ private struct ReviewFields: View {
                 HStack(spacing: 14) {
                     PillChip(med, size: 56)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(med.name).font(.display(22)).oneLine(0.6)
-                        Text(doseLine(med)).font(.ui(15)).foregroundStyle(p.soft).oneLine()
+                        Text(med.name).font(.display(22)).noteLines()
+                        Note(doseLine(med)).font(.ui(15)).foregroundStyle(p.soft)
                     }
                     Spacer(minLength: 0)
                     Glyph(.icEdit, size: 20).foregroundStyle(p.soft)

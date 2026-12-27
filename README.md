@@ -29,7 +29,7 @@ this repo holds the ios app in [`ios/`](./ios/README.md), the android app in [`a
   &nbsp;
   <img src="./docs/screenshots/android-late.webp" width="30%" alt="A late lunch dose on Android: Time for Apidra, 35 minutes ago, with Take and Took it at 1:15 PM">
   &nbsp;
-  <img src="./docs/screenshots/iphone-night.webp" width="30%" alt="After the last dose on iPhone: a navy sky with a moon, Pip asleep and All done for today, 10 of 10 logged">
+  <img src="./docs/screenshots/iphone-night.webp" width="30%" alt="After the last dose on iPhone: a navy sky with a moon, Pip asleep and All done for today, 9 of 9 logged">
 </p>
 
 - **a short start.** the first run asks for a name if you want to be greeted by it, your usual wake, meal and sleep times, and permission to remind you.
@@ -84,7 +84,7 @@ any change to the data lines them up again and clears notifications for doses al
 the object is pip's day: sunrise, noon, dusk and night, each with its own wash, orb and hill. teal is the one action colour.
 
 - **pip.** a capsule whose eyes run on hand-written springs: gaze, blink, poke and a few moods. both apps and the page run the same rig.
-- **type.** gabarito for headings and buttons, rethink sans for reading.
+- **type.** gabarito for headings and buttons, rethink sans for reading. a dose sits beside its medicine's name in a lighter weight, and long lines wrap, so an amount is never cut off.
 - **glass.** bars, buttons and menus are liquid glass over pip's sky: the system's own on ios, and [backdrop](https://github.com/Kyant0/AndroidLiquidGlass) on android.
 - **sheets.** the system's on ios. on android, one component with 1:1 drag, rubber-banding, flick to close and predictive back, narrower on tablets.
 - **juggling the day.** at launch pip balances the sunrise, noon, dusk and night on its head, then tosses them. on a first run they land on the setup track. after that each one flies to its own row in today, while pip hops onto the card.

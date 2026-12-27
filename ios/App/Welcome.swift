@@ -344,7 +344,7 @@ struct Welcome: View {
             case 2:
                 ForEach(Array(store.meds.enumerated()), id: \.element.id) { i, m in
                     Button { editing = .edit(m.id) } label: {
-                        MedRow(m, note: shortSchedule(m.schedule).lowercased(), food: false, tile: p.card) { Glyph(.icEdit, size: 20).foregroundStyle(p.soft) }
+                        MedRow(m, note: midLine(m.schedule), food: false, tile: p.card) { Glyph(.icEdit, size: 20).foregroundStyle(p.soft) }
                             .padding(10).padding(.trailing, 6).background(p.milk, in: .rect(cornerRadius: 20))
                     }
                     .buttonStyle(Pressable()).modifier(Rise(i: 2 + i, from: 44 * way))

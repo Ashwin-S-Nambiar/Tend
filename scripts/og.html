@@ -6,30 +6,38 @@
       @font-face { font-family: "Gabarito"; font-weight: 500 900; src: url("../public/fonts/gabarito-latin.woff2") format("woff2"); }
       @font-face { font-family: "Rethink Sans"; font-weight: 400 800; src: url("../public/fonts/rethink-sans-latin.woff2") format("woff2"); }
       html, body { margin: 0; width: 1200px; height: 630px; overflow: hidden; }
-      body { position: relative; background: #fff1c9; color: #1d2430; font-family: "Rethink Sans", sans-serif; }
-      .sun { position: absolute; width: 360px; height: 360px; border-radius: 50%; background: #ffc845; right: 70px; top: 40px; }
-      .hill { position: absolute; left: 0; bottom: 0; width: 1200px; height: 230px; }
-      .pip { position: absolute; width: 470px; height: 470px; right: 90px; bottom: -10px; }
-      .copy { position: absolute; left: 88px; top: 0; bottom: 0; display: grid; align-content: center; gap: 22px; width: 560px; }
-      h1 { margin: 0; font: 900 168px/0.86 "Gabarito", sans-serif; letter-spacing: -0.04em; }
-      .tag { justify-self: start; padding: 10px 22px; border-radius: 999px; background: #0e8576; color: #fff; font: 700 30px/1 "Gabarito", sans-serif; }
-      p { margin: 0; font: 600 44px/1.18 "Rethink Sans", sans-serif; color: #3d4452; max-width: 13ch; }
+      body { position: relative; background: #ffeec2; color: #1d2430; font-family: "Rethink Sans", sans-serif; }
+      .sun { position: absolute; width: 520px; height: 520px; border-radius: 50%; background: #ffc845; left: 628px; top: 44px; }
+      .hill { position: absolute; left: 0; bottom: 0; width: 1200px; height: 210px; }
+      .copy { position: absolute; left: 76px; top: 64px; bottom: 64px; width: 560px; display: flex; flex-direction: column; }
+      .brand { display: flex; align-items: center; gap: 16px; font: 800 38px/1 "Gabarito", sans-serif; letter-spacing: -0.01em; }
+      .brand img { width: 58px; height: 58px; border-radius: 14px; }
+      h1 { margin: auto 0 26px; font: 900 98px/0.92 "Gabarito", sans-serif; letter-spacing: -0.035em; }
+      p { margin: 0 0 auto; font: 500 31px/1.35 "Rethink Sans", sans-serif; color: #3d4452; }
+      .phone { position: absolute; box-sizing: border-box; }
+      .phone img { display: block; width: 100%; }
+      .iphone { left: 642px; top: 62px; width: 310px; padding: 4.5px; border-radius: 57px; background: linear-gradient(145deg, #f4f1ec, #a8a39a 18%, #e6e1d9 38%, #8f8a81 60%, #d8d2c8 80%, #a39d93); box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.3), 0 30px 60px -18px rgb(94 62 0 / 0.42); }
+      .iphone .glass { box-sizing: border-box; padding: 6.5px; border-radius: 52.5px; background: #060607; }
+      .iphone img { border-radius: 46px; }
+      .iphone::after { content: ""; position: absolute; left: 50%; top: 22px; width: 82px; height: 24px; margin-left: -41px; border-radius: 99px; background: #000; }
+      .android { left: 892px; top: 128px; width: 282px; padding: 4.5px; border-radius: 47px; background: linear-gradient(145deg, #f4f1ec, #a8a39a 18%, #e6e1d9 38%, #8f8a81 60%, #d8d2c8 80%, #a39d93); box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.3), 0 30px 60px -18px rgb(94 62 0 / 0.42); }
+      .android .glass { box-sizing: border-box; padding: 7px; border-radius: 42.5px; background: #060607; }
+      .android img { border-radius: 35.5px; }
+      .android .cam { position: absolute; left: 50%; top: 23px; width: 18.6px; height: 18.6px; margin-left: -9.3px; border-radius: 50%; background: radial-gradient(circle at 50% 46%, #2b3350 0 9%, #11141d 22% 34%, #050506 36%); }
+      .android::before, .android::after { content: ""; position: absolute; right: -2.5px; width: 2.5px; border-radius: 0 1.5px 1.5px 0; background: #8f8a81; }
+      .android::before { top: 28.1%; height: 7.8%; }
+      .android::after { top: 40.6%; height: 13.7%; }
     </style>
   </head>
   <body>
     <div class="sun"></div>
-    <svg class="hill" aria-hidden="true" viewBox="0 0 300 80" preserveAspectRatio="none"><path d="M0 46 Q 80 6 160 40 T 300 30 V80 H0Z" fill="#ffc845" opacity=".38" /></svg>
-    <svg class="pip" aria-hidden="true" viewBox="0 0 200 200">
-      <g transform="rotate(-14 100 104)">
-        <rect x="64" y="22" width="72" height="164" rx="36" fill="#17a58f" />
-        <path d="M64 116h72v34a36 36 0 0 1-72 0z" fill="#0e8576" />
-        <path d="M71 70 Q81 55 91 70 M109 70 Q119 55 129 70" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" />
-      </g>
-    </svg>
+    <svg class="hill" aria-hidden="true" viewBox="0 0 300 80" preserveAspectRatio="none"><path d="M0 46 Q 80 6 160 40 T 300 30 V80 H0Z" fill="#ffc845" opacity=".42" /></svg>
+    <div class="phone android"><div class="glass"><img src="../public/shots/android-late-3.webp" alt="" /></div><i class="cam"></i></div>
+    <div class="phone iphone"><div class="glass"><img src="../public/shots/iphone-today-3.webp" alt="" /></div></div>
     <div class="copy">
-      <h1>Tend</h1>
-      <p>Your medicines, on time.</p>
-      <span class="tag">For iPhone and Android</span>
+      <div class="brand"><img src="../public/icon.svg" alt="" />Tend</div>
+      <h1>Your medicines, on time.</h1>
+      <p>Reminders that follow your meals.<br />Free, for iPhone and Android.</p>
     </div>
   </body>
 </html>

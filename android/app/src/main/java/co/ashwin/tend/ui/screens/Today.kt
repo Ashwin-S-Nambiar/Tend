@@ -1,5 +1,8 @@
 package co.ashwin.tend.ui.screens
 
+import co.ashwin.tend.ui.Name
+import co.ashwin.tend.ui.NameLine
+import co.ashwin.tend.ui.Note
 import co.ashwin.tend.core.greeting
 import co.ashwin.tend.ui.arrive
 import co.ashwin.tend.ui.hero
@@ -64,6 +67,7 @@ import co.ashwin.tend.core.clock
 import co.ashwin.tend.core.courseDay
 import co.ashwin.tend.core.deviceZone
 import co.ashwin.tend.core.doseState
+import co.ashwin.tend.core.doseText
 import co.ashwin.tend.core.dueDate
 import co.ashwin.tend.core.dueParts
 import co.ashwin.tend.core.fmtDay
@@ -334,8 +338,8 @@ private fun DueCard(
             Column(Modifier.padding(if (big) 24.dp else 16.dp).then(if (compact) Modifier.fillMaxHeight() else Modifier), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Row(verticalAlignment = Alignment.Top) {
                     Column(Modifier.weight(1f).padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Line(meta, display(14, 700, 1.25f, p.ink.copy(alpha = 0.8f)))
-                        Line(title, display(if (big) 30 else 24, 800, 1.08f, p.ink), Modifier.semantics { heading() })
+                        Note(meta, display(14, 700, 1.25f, p.ink.copy(alpha = 0.8f)))
+                        Name(title, display(if (big) 30 else 24, 800, 1.08f, p.ink), Modifier.semantics { heading() })
                     }
                     Pip(mood, Modifier.landing(p), size = if (big) 128.dp else if (compact) 80.dp else 88.dp, poke = true, palette = p)
                 }
@@ -524,7 +528,7 @@ private fun MissedList(slots: List<Slot>, meds: List<Medicine>, today: String, c
                     SceneTile(slot.key, slot.scene, 46.dp)
                     Column(Modifier.weight(1f)) {
                         Line(slot.label, display(16, 700, 1.2f, p.ink))
-                        Line(left.mapNotNull { medById(meds, it.medId)?.name }.joinToString(", "), body(14, 400, 1.35f, p.soft))
+                        Txt(left.mapNotNull { medById(meds, it.medId)?.name }.joinToString(", "), body(14, 400, 1.35f, p.soft))
                     }
                     Column(Modifier.padding(end = 6.dp), horizontalAlignment = Alignment.End) {
                         Line(fmtTime(slot.key), display(15, 700, 1.2f, p.ink))
@@ -600,7 +604,7 @@ fun SlotRow(slot: Slot, meds: List<Medicine>) {
         SceneTile(slot.key, slot.scene, 48.dp)
         Column(Modifier.weight(1f)) {
             Line(slot.label, display(16, 700, 1.2f, p.ink))
-            Line(names.joinToString(", "), body(14, 400, 1.35f, p.soft))
+            Txt(names.joinToString(", "), body(14, 400, 1.35f, p.soft))
         }
         if (slot.state == GroupState.Done) {
             Tick(size = 28.dp)
@@ -621,8 +625,8 @@ private fun LowRow(med: Medicine, days: Int, count: Double) {
     ) {
         Box(Modifier.size(48.dp).background(p.noonWash, RoundedCornerShape(15.dp)), contentAlignment = Alignment.Center) { Pip(Mood.Low, size = 40.dp) }
         Column(Modifier.weight(1f)) {
-            Line(med.name, display(16, 700, 1.2f, p.ink))
-            Line("${fmtNum(count)} left · ${plural(days, "day")}", body(14, 400, 1.35f, p.soft))
+            Name(med.name, display(16, 700, 1.2f, p.ink))
+            Note("${fmtNum(count)} left · ${plural(days, "day")}", body(14, 400, 1.35f, p.soft))
         }
         RefillButton(med)
     }
@@ -639,7 +643,7 @@ private fun CourseRow(med: Medicine, n: Int, total: Int) {
     ) {
         PillChip(med.look, med.form, tile = p.sunWash, size = 44.dp)
         Column(Modifier.weight(1f)) {
-            Line(med.name, display(16, 700, 1.2f, p.ink))
+            Name(med.name, display(16, 700, 1.2f, p.ink))
             Line("Day $n of $total", body(14, 400, 1.35f, p.soft))
         }
         Icon(Ic.Next, p.soft, size = 20.dp)
@@ -656,19 +660,19 @@ private fun YourMedicines(t: TodayModel) {
                 val info = t.stock.find { it.med.id == m.id }?.info
                 val c = courseDay(m, t.today)
                 Column(
-                    Modifier.weight(1f).tap(sink = 0.98f) { Nav.push(Route.Medicine(m.id)) }
+                    Modifier.weight(1f).fillMaxRowHeight().tap(sink = 0.98f) { Nav.push(Route.Medicine(m.id)) }
                         .softShadow(RoundedCornerShape(20.dp)).background(p.card, RoundedCornerShape(20.dp)).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     PillChip(m.look, m.form)
-                    Line(m.name, display(16, 700, 1.2f, p.ink), Modifier.padding(top = 6.dp))
+                    NameLine(m.name, doseText(m), display(16, 700, 1.2f, p.ink), Modifier.padding(top = 6.dp))
                     Line(c?.total?.let { "Day ${c.n} of $it" } ?: shortSchedule(m.schedule), body(14, 400, 1.35f, p.soft))
                     if (info != null && m.stock != null) {
                         val fill = (info.count / maxOf(m.stock.pack * 3, info.count, 1.0)).toFloat().coerceIn(0f, 1f)
                         Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(6.dp).background(p.line, CircleShape)) {
                             Box(Modifier.fillMaxWidth(fill).height(6.dp).background(if (info.low) p.noon else p.pip, CircleShape))
                         }
-                        Line("${fmtNum(info.count)} left${if (info.low) " · refill soon" else ""}", body(13, 400, 1.3f, p.soft))
+                        Note("${fmtNum(info.count)} left${if (info.low) " · refill soon" else ""}", body(13, 400, 1.3f, p.soft))
                     }
                 }
             }

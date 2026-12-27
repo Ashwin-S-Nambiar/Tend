@@ -22,6 +22,9 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.toSize
+import co.ashwin.tend.ui.NameLine
+import co.ashwin.tend.ui.Note
+import co.ashwin.tend.core.midLine
 import co.ashwin.tend.core.tidyName
 import co.ashwin.tend.ui.blend
 import co.ashwin.tend.ui.Palette
@@ -130,9 +133,10 @@ import co.ashwin.tend.alarm.Permissions
 import co.ashwin.tend.core.ROUTINE_NAME
 import co.ashwin.tend.core.ROUTINE_ORDER
 import co.ashwin.tend.core.ROUTINE_SCENE
+import co.ashwin.tend.core.doseNote
+import co.ashwin.tend.core.doseText
 import co.ashwin.tend.core.medicineDose
 import co.ashwin.tend.core.readBackup
-import co.ashwin.tend.core.shortSchedule
 import co.ashwin.tend.core.sortMeds
 import co.ashwin.tend.data.Repo
 import co.ashwin.tend.feel.Feels
@@ -469,8 +473,8 @@ fun WelcomeScreen(juggler: Juggler, leaving: Boolean, launch: Color, finish: () 
                                     ) {
                                         PillChip(m.look, m.form, tile = p.card)
                                         Column(Modifier.weight(1f)) {
-                                            Line(m.name, body(16, 700, 1.25f, p.ink))
-                                            Line("${medicineDose(m)} · ${shortSchedule(m.schedule).lowercase()}", body(13, 400, 1.35f, p.soft))
+                                            NameLine(m.name, doseText(m), body(16, 700, 1.25f, p.ink))
+                                            Note(doseNote(m, false, midLine(m.schedule)), body(13, 400, 1.35f, p.soft))
                                         }
                                         Icon(Ic.Edit, p.soft, size = 18.dp)
                                     }

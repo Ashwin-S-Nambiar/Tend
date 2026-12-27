@@ -257,7 +257,7 @@ private struct HistoryList: View {
                             PillChip(m)
                             VStack(alignment: .leading, spacing: 6) {
                                 HStack {
-                                    Text(m.name).font(.ui(16, .semibold)).oneLine()
+                                    Text(m.name).font(.ui(16, .semibold)).noteLines()
                                     Spacer(minLength: 8)
                                     Text(t.percent == nil ? "Nothing due" : "\(t.taken) of \(t.total)").font(.ui(14)).foregroundStyle(p.soft).oneLine()
                                 }
@@ -282,13 +282,13 @@ struct EntryRow: View {
 
     var body: some View {
         let med = store.meds.find(entry.medId)
-        let drift = entry.prn || entry.status != .taken ? "" : entry.at.flatMap { fmtDrift(entry.due, $0) }.map { " · \($0)" } ?? ""
+        let drift = entry.prn || entry.status != .taken ? nil : entry.at.flatMap { fmtDrift(entry.due, $0) }
         Button { editing = entry } label: {
             HStack(spacing: 12) {
                 if let med { PillChip(med) }
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(entry.name).font(.ui(16, .semibold)).oneLine()
-                    Text("\(med.map { medicineDose($0, entry.amount) } ?? "") · \(entry.prn ? "when needed" : "due \(fmtTime(entry.due))")\(drift)").font(.ui(13)).foregroundStyle(p.soft).oneLine()
+                    NameLine(name: entry.name, dose: med.map { medicineDose($0, entry.amount) } ?? "", font: .ui(16, .semibold))
+                    Note(entry.prn ? "when needed" : ["due \(fmtTime(entry.due))", drift].compactMap { $0 }.joined(separator: " · ")).font(.ui(13)).foregroundStyle(p.soft)
                 }
                 Spacer(minLength: 0)
                 VStack(alignment: .trailing, spacing: 1) {
@@ -327,9 +327,9 @@ struct EntrySheet: View {
             HStack(spacing: 12) {
                 if let med { PillChip(med, size: 56, tile: p.card) }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("\(fmtDay(entry.day, "EEEE, d MMMM"))\(entry.prn ? "" : " · due \(fmtTime(entry.due))")").font(.display(14, .semibold)).foregroundStyle(p.pipInk).oneLine()
-                    Text(entry.name).font(.display(25)).oneLine(0.6).accessibilityAddTraits(.isHeader)
-                    Text("\(med.map { medicineDose($0, entry.amount) } ?? "") · \(entry.status == .taken ? "taken at \(fmtTime(entry.at ?? entry.due))" : entry.status.rawValue.lowercased())").font(.ui(15)).foregroundStyle(p.soft).oneLine()
+                    Note("\(fmtDay(entry.day, "EEEE, d MMMM"))\(entry.prn ? "" : " · due \(fmtTime(entry.due))")").font(.display(14, .semibold)).foregroundStyle(p.pipInk)
+                    Text(entry.name).font(.display(25)).noteLines().accessibilityAddTraits(.isHeader)
+                    Note([med.map { medicineDose($0, entry.amount) }, entry.status == .taken ? "taken at \(fmtTime(entry.at ?? entry.due))" : entry.status.rawValue.lowercased()].compactMap { $0 }.joined(separator: " · ")).font(.ui(15)).foregroundStyle(p.soft)
                 }
                 Spacer(minLength: 0)
             }

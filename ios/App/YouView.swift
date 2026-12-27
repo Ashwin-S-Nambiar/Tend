@@ -373,10 +373,10 @@ private struct CardList: View {
                 HStack(alignment: .top, spacing: 12) {
                     PillChip(m, size: 44)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(m.name).font(.display(17, .bold)).oneLine()
-                        Text(doseLine(m)).font(.ui(15)).oneLine()
+                        Text(m.name).font(.display(17, .bold)).noteLines()
+                        Note(doseLine(m)).font(.ui(15))
                         Text(parts.days).font(.ui(15)).foregroundStyle(p.soft).oneLine()
-                        if let t = parts.times { Text(t.capitalizedFirst).font(.ui(15)).foregroundStyle(p.soft).oneLine(0.65) }
+                        if let t = parts.times { Text(t.capitalizedFirst).font(.ui(15)).foregroundStyle(p.soft).noteLines() }
                     }
                     Spacer(minLength: 0)
                 }

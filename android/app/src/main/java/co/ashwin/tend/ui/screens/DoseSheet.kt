@@ -1,5 +1,7 @@
 package co.ashwin.tend.ui.screens
 
+import co.ashwin.tend.ui.Name
+import co.ashwin.tend.ui.Note
 import co.ashwin.tend.ui.LocalLayout
 import co.ashwin.tend.ui.edge
 import co.ashwin.tend.ui.softShadow
@@ -225,11 +227,11 @@ private fun Head(slot: Slot) {
             poke = true,
         )
         Column(Modifier.weight(1f)) {
-            Line(
+            Note(
                 "${slot.label} · ${if (slot.state == GroupState.Upcoming) "at" else "due"} ${fmtTime(slot.key)}${if (whenText == "today") fmtGap(slot.key, now)?.takeIf { !narrow }?.let { " · $it" } ?: "" else ", $whenText"}",
                 display(14, 700, 1.25f, p.pipInk),
             )
-            Line(
+            Name(
                 when {
                     slot.state == GroupState.Done -> "All logged"
                     n == 1 -> "Time for ${first?.name ?: "your medicine"}"

@@ -1,5 +1,7 @@
 package co.ashwin.tend.ui.screens
 
+import co.ashwin.tend.ui.Name
+import co.ashwin.tend.ui.Note
 import co.ashwin.tend.ui.Ruled
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -490,11 +492,11 @@ private fun DoctorCard(open: Boolean, onClose: () -> Unit, meds: List<Medicine>)
             ) {
                 PillChip(m.look, m.form, tile = p.card)
                 Column(Modifier.weight(1f)) {
-                    Line(m.name, body(16, 700, 1.3f, p.ink))
-                    Line(doseLine(m), body(15, 400, 1.35f, p.ink))
+                    Name(m.name, body(16, 700, 1.3f, p.ink))
+                    Note(doseLine(m), body(15, 400, 1.35f, p.ink))
                     val (days, times) = scheduleParts(m.schedule)
                     Line(days, body(15, 400, 1.35f, p.soft))
-                    times?.let { Line(it, body(15, 400, 1.35f, p.soft)) }
+                    times?.let { Txt(it, body(15, 400, 1.35f, p.soft)) }
                 }
             }
         }

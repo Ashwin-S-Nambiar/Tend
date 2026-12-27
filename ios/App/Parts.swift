@@ -108,6 +108,28 @@ struct Pressable: ButtonStyle {
     }
 }
 
+struct NameLine: View {
+    var name: String
+    var dose: String
+    var font: Font = .display(17, .bold)
+    var struck = false
+    @Environment(\.palette) private var p
+
+    var body: some View {
+        let title = Text(name).font(font).strikethrough(struck)
+        let amount = Text(verbatim: keepTogether(dose)).font(.ui(14, .semibold)).foregroundStyle(p.soft)
+        (dose.isEmpty ? title : Text("\(title)\u{2002}\(amount)")).noteLines()
+    }
+}
+
+struct Note: View {
+    var text: String
+
+    init(_ text: String) { self.text = text }
+
+    var body: some View { Text(verbatim: keepTogether(text.capitalizedFirst)).noteLines() }
+}
+
 struct MedRow<Trailing: View>: View {
     var med: Medicine
     var amount: Double?
@@ -127,9 +149,9 @@ struct MedRow<Trailing: View>: View {
         HStack(spacing: 12) {
             PillChip(med, size: 44, tile: tile)
             VStack(alignment: .leading, spacing: 1) {
-                Text(med.name).font(.display(17, .bold)).strikethrough(state == .skipped).oneLine()
-                Text([doseLine(med, food: food, amount: amount ?? med.amount), note].compactMap { $0 }.joined(separator: " · "))
-                    .font(.ui(14)).foregroundStyle(p.soft).oneLine()
+                let under = doseNote(med, food: food, extra: note)
+                NameLine(name: med.name, dose: doseText(med, amount), struck: state == .skipped)
+                if !under.isEmpty { Note(under).font(.ui(14)).foregroundStyle(p.soft) }
             }
             Spacer(minLength: 0)
             if state?.logged == true {
@@ -270,12 +292,13 @@ extension View {
 private struct PageTitle: ViewModifier {
     var title: String
     var subtitle: String?
+    @State private var bottom: CGFloat = 0
     @Environment(\.palette) private var p
     @Environment(\.roomy) private var roomy
 
     func body(content: Content) -> some View {
         if roomy {
-            content.navigationTitle(title).toolbarTitleDisplayMode(.inline).toolbar {
+            content.environment(\.barBottom, bottom).navigationTitle(title).toolbarTitleDisplayMode(.inline).toolbar {
                 ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) }.sharedBackgroundVisibility(.hidden)
                 ToolbarItem(placement: .topBarLeading) {
                     VStack(alignment: .leading, spacing: 0) {
@@ -283,6 +306,7 @@ private struct PageTitle: ViewModifier {
                         if let subtitle { Text(subtitle).font(.ui(13, .medium)).foregroundStyle(p.soft).oneLine() }
                     }
                     .fixedSize().padding(.leading, 6)
+                    .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).maxY } action: { bottom = $0 }
                 }
                 .sharedBackgroundVisibility(.hidden)
             }
@@ -306,14 +330,23 @@ private struct PageTitle: ViewModifier {
     }
 }
 
+extension EnvironmentValues {
+    @Entry var barBottom: CGFloat = 0
+}
+
 struct TopInset: ViewModifier {
     var on: Bool
     var rest: CGFloat = 0
     var lift: CGFloat = 28
     @State private var scrolled = false
+    @State private var top: CGFloat = 0
+    @Environment(\.barBottom) private var barBottom
+
+    private var raise: CGFloat { barBottom > 0 && top > 0 ? min(lift, max(0, top - barBottom)) : lift }
 
     func body(content: Content) -> some View {
-        content.contentMargins(.top, on ? -lift : rest, for: .scrollContent)
+        content.contentMargins(.top, on ? -raise : rest, for: .scrollContent)
+            .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { top = $0 }
             .scrollEdgeEffectStyle(.soft, for: .top)
             .scrollEdgeEffectHidden(on && !scrolled, for: .top)
             .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 6 } action: { scrolled = $1 }

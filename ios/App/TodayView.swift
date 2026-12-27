@@ -18,6 +18,7 @@ struct TodayView: View {
                 if t.meds.isEmpty { empty } else if t.night, held == nil { NightView(t: t) } else { day }
             }
             .background { if !t.night || held != nil { p.milk.ignoresSafeArea() } }
+            .background { TabGlide() }
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     Button("Add medicine", image: .icPlus) { router.show(.add) }
@@ -35,7 +36,7 @@ struct TodayView: View {
             HStack(alignment: .top, spacing: 20) {
                 if land { hero.modifier(Arrive()).frame(width: width * 0.4) }
                 VStack(spacing: 22) {
-                    TravelCard().modifier(Arrive())
+                    TravelCard()
                     if !land { hero.modifier(Arrive()) }
                     lists
                 }
@@ -43,7 +44,7 @@ struct TodayView: View {
                 if side > 0 { panel.modifier(Arrive()).frame(width: side) }
             }
             .column(1320)
-            .padding(.horizontal, roomy ? 28 : 16).padding(.top, roomy ? 12 : 0).padding(.bottom, 32)
+            .padding(.horizontal, roomy ? 28 : 16).padding(.top, 12).padding(.bottom, 32)
         }
         .modifier(TopInset(on: regular))
         .page(greeting(hour(t.now), name: store.settings.name), subtitle)
@@ -164,9 +165,9 @@ struct DueCard: View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(meta).font(.display(15, .semibold)).opacity(0.8).oneLine()
+                    Note(meta).font(.display(15, .semibold)).opacity(0.8)
                     Text(slot.isDue ? "Time for \(n == 1 ? one : plural(n, "medicine"))" : n == 1 ? one : plural(n, "medicine"))
-                        .font(.display(big ? 32 : 26, relativeTo: .title2)).oneLine(0.6).accessibilityAddTraits(.isHeader)
+                        .font(.display(big ? 32 : 26, relativeTo: .title2)).noteLines().accessibilityAddTraits(.isHeader)
                 }
                 .padding(.top, 6)
                 .id(slot.key).transition(.swap)
@@ -312,7 +313,7 @@ struct SlotRow: View {
                 SceneTile(slot: slot)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(slot.label).font(.display(17, .bold)).oneLine()
-                    Text(slot.doses.compactMap { meds.find($0.medId)?.name }.joined(separator: ", ")).font(.ui(14)).foregroundStyle(p.soft).oneLine()
+                    Text(slot.doses.compactMap { meds.find($0.medId)?.name }.joined(separator: ", ")).font(.ui(14)).foregroundStyle(p.soft).noteLines()
                 }
                 Spacer(minLength: 0)
                 if slot.state == .done {
@@ -376,7 +377,7 @@ struct MissedList: View {
                     SceneTile(slot: slot)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(slot.label).font(.display(17, .bold)).oneLine()
-                        Text(open.compactMap { store.meds.find($0.medId)?.name }.joined(separator: ", ")).font(.ui(14)).foregroundStyle(p.soft).oneLine()
+                        Text(open.compactMap { store.meds.find($0.medId)?.name }.joined(separator: ", ")).font(.ui(14)).foregroundStyle(p.soft).noteLines()
                     }
                     Spacer(minLength: 0)
                     VStack(alignment: .trailing, spacing: 1) {
@@ -418,9 +419,9 @@ struct MedTile: View {
         Button { Router.shared.medicine(med.id) } label: {
             VStack(alignment: .leading, spacing: 2) {
                 PillChip(med, size: 46)
-                Text(med.name).font(.display(17, .bold)).oneLine().padding(.top, 8)
+                NameLine(name: med.name, dose: doseText(med)).padding(.top, 8)
                 Text(shortSchedule(med.schedule)).font(.ui(14)).foregroundStyle(p.soft).oneLine()
-                Text(info.map { "\(fmtNum($0.count)) left" } ?? doseLine(med, food: false)).font(.ui(14, info?.low == true ? .bold : .regular)).foregroundStyle(info?.low == true ? p.ink : p.soft).oneLine()
+                Note(info.map { "\(fmtNum($0.count)) left" } ?? strengthText(med) ?? " ").font(.ui(14, info?.low == true ? .bold : .regular)).foregroundStyle(info?.low == true ? p.ink : p.soft)
             }
             .frame(maxWidth: .infinity, alignment: .leading).padding(14).background(p.card, in: .rect(cornerRadius: 22))
         }
@@ -464,8 +465,8 @@ struct LowCard: View {
         HStack(spacing: 12) {
             Pip(.low, size: 40).frame(width: 46, height: 46).background(p.noonWash, in: .rect(cornerRadius: 15))
             VStack(alignment: .leading, spacing: 1) {
-                Text(row.med.name).font(.display(17, .bold)).oneLine()
-                Text("\(fmtNum(row.info.count)) left · \(plural(row.info.days ?? 0, "day"))").font(.ui(14)).foregroundStyle(p.soft).oneLine()
+                Text(row.med.name).font(.display(17, .bold)).noteLines()
+                Note("\(fmtNum(row.info.count)) left · \(plural(row.info.days ?? 0, "day"))").font(.ui(14)).foregroundStyle(p.soft)
             }
             Spacer(minLength: 0)
             RefillButton(med: row.med)
@@ -484,7 +485,7 @@ struct CourseCard: View {
                 PillChip(row.med, size: 46, tile: p.sunWash)
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
-                        Text(row.med.name).font(.display(17, .bold)).oneLine()
+                        Text(row.med.name).font(.display(17, .bold)).noteLines()
                         Spacer(minLength: 4)
                         Text("Day \(row.day.n) of \(row.day.total ?? 0)").font(.ui(14)).foregroundStyle(p.soft).oneLine()
                     }
@@ -515,6 +516,7 @@ struct TravelCard: View {
                     Primary("Keep home") { store.settings { $0.travel.mode = "home"; $0.travel.seen = here.identifier } }
                 }
             }
+            .modifier(Arrive())
         }
     }
 }

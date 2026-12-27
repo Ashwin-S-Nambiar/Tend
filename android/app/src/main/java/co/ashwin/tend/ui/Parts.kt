@@ -6,7 +6,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.derivedStateOf
-import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -54,7 +53,11 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
@@ -63,9 +66,11 @@ import androidx.lifecycle.repeatOnLifecycle
 import co.ashwin.tend.core.DoseState
 import co.ashwin.tend.core.Medicine
 import co.ashwin.tend.core.clock
-import co.ashwin.tend.core.doseLine
+import co.ashwin.tend.core.doseNote
+import co.ashwin.tend.core.doseText
 import co.ashwin.tend.core.dueDate
 import co.ashwin.tend.core.fmtTime
+import co.ashwin.tend.core.keepTogether
 import co.ashwin.tend.core.minutesBetween
 import co.ashwin.tend.core.refill
 import co.ashwin.tend.data.Repo
@@ -146,7 +151,23 @@ fun Line(text: String, style: androidx.compose.ui.text.TextStyle, modifier: Modi
     ),
 )
 
-/** A medicine in a list: its pill, name, dose line and, once logged, a check or a dash. */
+@Composable
+fun NameLine(name: String, dose: String, style: androidx.compose.ui.text.TextStyle, modifier: Modifier = Modifier) {
+    val p = LocalPalette.current
+    val text = buildAnnotatedString {
+        append(name)
+        if (dose.isNotEmpty()) withStyle(SpanStyle(fontFamily = Ui, fontWeight = FontWeight(600), fontSize = 14.sp, color = p.soft, letterSpacing = 0.sp)) { append("\u2002" + keepTogether(dose)) }
+    }
+    BasicText(text, modifier, style = style)
+}
+
+@Composable
+fun Name(name: String, style: androidx.compose.ui.text.TextStyle, modifier: Modifier = Modifier) = NameLine(name, "", style, modifier)
+
+@Composable
+fun Note(text: String, style: androidx.compose.ui.text.TextStyle, modifier: Modifier = Modifier) = Txt(keepTogether(text.replaceFirstChar { it.uppercase() }), style, modifier)
+
+/** A medicine in a list: its pill, name and dose, the details under them and, once logged, a check or a dash. */
 @Composable
 fun MedRow(
     med: Medicine,
@@ -182,8 +203,8 @@ fun MedRow(
     Row(modifier.then(row), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         PillChip(med.look, med.form, tile = if (milk) p.card else p.milk)
         Column(Modifier.weight(1f)) {
-            Line(med.name, body(16, 700, 1.2f, if (done) p.soft else p.ink))
-            Line(doseLine(med, withFood, amount) + (extra?.let { " · $it" } ?: ""), body(14, 400, 1.35f, p.soft))
+            NameLine(med.name, doseText(med, amount), body(16, 700, 1.25f, if (done) p.soft else p.ink))
+            doseNote(med, withFood, extra).takeIf { it.isNotEmpty() }?.let { Note(it, body(14, 400, 1.35f, p.soft)) }
         }
         trailing?.invoke(this)
         if (state != null) DoseMark(state, index)
@@ -244,7 +265,7 @@ fun SwipeRow(actions: List<SwipeAct>, modifier: Modifier = Modifier, clip: Boole
     Box(
         modifier
             .fillMaxWidth()
-            .then(if (clip) Modifier.clipToBounds() else Modifier)
+            .then(if (clip) Modifier.clip(RoundedCornerShape(20.dp)) else Modifier)
             .onSizeChanged { width = it.width }
             .onGloballyPositioned { windowX = it.positionInWindow().x }
             .semantics { if (actions.isNotEmpty()) customActions = actions.map { a -> CustomAccessibilityAction(a.label) { a.run(); true } } },

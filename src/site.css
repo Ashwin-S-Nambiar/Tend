@@ -637,14 +637,21 @@ html[data-os="android"] .hero-art .iphone {
     #b4aca1 90%,
     #f3eee8 100%
   );
+  --key-a: #8f887d;
+  --key-b: #cfc8bd;
   --r: 12.4cqi;
   position: relative;
+  isolation: isolate;
   container-type: inline-size;
 }
 .phone.iphone {
   --r: 15.6cqi;
 }
+.phone.android {
+  --r: 12.6cqi;
+}
 .shell {
+  position: relative;
   padding: 1cqi;
   border-radius: calc(var(--r) + 2.6cqi);
   background: var(--metal);
@@ -665,8 +672,48 @@ html[data-os="android"] .hero-art .iphone {
   border-radius: var(--r);
   background: var(--milk);
 }
+.android .shell {
+  padding: 1.5cqi;
+  border-radius: calc(var(--r) + 4cqi);
+}
+.android .bezel {
+  padding: 2.5cqi;
+  border-radius: calc(var(--r) + 2.5cqi);
+}
+.phone .shell::before,
+.phone .shell::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: 1.4cqi;
+  border-radius: 0.5cqi;
+  background: linear-gradient(90deg, var(--key-a), var(--key-b));
+}
+.phone .shell::before {
+  top: 40.6%;
+  right: -0.7cqi;
+  height: 13.7%;
+}
+.android .shell::after {
+  top: 28.1%;
+  right: -0.7cqi;
+  height: 7.8%;
+}
+.iphone .shell::before {
+  top: 31%;
+  height: 11.5%;
+}
+.iphone .shell::after {
+  top: 21%;
+  left: -0.7cqi;
+  height: 19%;
+  background:
+    linear-gradient(var(--key-b), var(--key-b)) 0 0 / 100% 22% no-repeat,
+    linear-gradient(var(--key-b), var(--key-b)) 0 48% / 100% 31% no-repeat,
+    linear-gradient(var(--key-b), var(--key-b)) 0 100% / 100% 31% no-repeat;
+}
 .phone .screen {
-  aspect-ratio: 720 / 1600;
+  aspect-ratio: 1280 / 2856;
 }
 .phone.iphone .screen {
   aspect-ratio: 720 / 1565;
@@ -685,9 +732,15 @@ html[data-os="android"] .hero-art .iphone {
   height: 7.6cqi;
 }
 .android .cam {
-  top: 1.4cqi;
-  width: 3.4cqi;
-  height: 3.4cqi;
+  top: 4.1cqi;
+  width: 6.6cqi;
+  height: 6.6cqi;
+  background: radial-gradient(
+    circle at 50% 46%,
+    #2b3350 0 9%,
+    #11141d 22% 34%,
+    #050506 36%
+  );
 }
 .phone.cut {
   aspect-ratio: 9 / 15.6;
@@ -706,6 +759,8 @@ html[data-os="android"] .hero-art .iphone {
       #252a33 90%,
       #626a7a 100%
     ) !important;
+    --key-a: #1b1f27;
+    --key-b: #4a5160;
   }
 }
 

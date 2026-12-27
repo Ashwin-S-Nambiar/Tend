@@ -1,5 +1,7 @@
 package co.ashwin.tend.ui.screens
 
+import co.ashwin.tend.ui.NameLine
+import co.ashwin.tend.ui.Note
 import co.ashwin.tend.data.Repo
 import co.ashwin.tend.core.deleteMed
 import co.ashwin.tend.core.putMed
@@ -46,7 +48,8 @@ import androidx.compose.ui.unit.dp
 import co.ashwin.tend.core.Medicine
 import co.ashwin.tend.core.courseDay
 import co.ashwin.tend.core.dayKey
-import co.ashwin.tend.core.doseLine
+import co.ashwin.tend.core.doseNote
+import co.ashwin.tend.core.doseText
 import co.ashwin.tend.core.fmtNum
 import co.ashwin.tend.core.shortSchedule
 import co.ashwin.tend.core.stockInfo
@@ -157,9 +160,9 @@ private fun MedCard(med: Medicine, selected: Boolean) {
     ) {
         PillChip(med.look, med.form, size = 48.dp, pill = 28.dp)
         Column(Modifier.weight(1f)) {
-            Line(med.name, display(17, 700, 1.2f, p.ink))
-            Line(doseLine(med, false), body(14, 400, 1.35f, p.soft))
-            Line(shortSchedule(med.schedule) + (c?.total?.let { " · day ${c.n} of $it" } ?: ""), body(13, 400, 1.35f, p.soft), Modifier.padding(top = 2.dp))
+            NameLine(med.name, doseText(med), display(17, 700, 1.25f, p.ink))
+            doseNote(med, false).takeIf { it.isNotEmpty() }?.let { Note(it, body(14, 400, 1.35f, p.soft)) }
+            Note(shortSchedule(med.schedule) + (c?.total?.let { " · day ${c.n} of $it" } ?: ""), body(13, 400, 1.35f, p.soft), Modifier.padding(top = 2.dp))
         }
         if (info != null) {
             Column(horizontalAlignment = Alignment.End) {

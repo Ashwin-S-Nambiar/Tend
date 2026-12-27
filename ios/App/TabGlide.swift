@@ -71,6 +71,8 @@ private final class Glide: NSObject, UIViewControllerAnimatedTransitioning {
         } completion: { _ in
             from.transform = .identity
             from.alpha = 1
+            to.transform = .identity
+            to.frame = context.finalFrame(for: next)
             context.completeTransition(!context.transitionWasCancelled)
         }
     }

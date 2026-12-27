@@ -71,17 +71,23 @@ private fun variedDose(med: Medicine, amounts: List<Double>): String {
     return "${amounts.joinToString(" / ") { fmtAmount(it) }} $unit"
 }
 
-fun doseLine(med: Medicine, withFood: Boolean = true, amount: Double? = null): String {
-    val parts = mutableListOf<String>()
-    if (med.strengthLabel != null) parts += med.strengthLabel else med.strength?.let { parts += fmtStrength(it) }
+fun doseText(med: Medicine, amount: Double? = null): String {
     val at = med.schedule.anchors
     val varies = at != null && at.any { it.amount != null && it.amount != med.amount }
-    parts += if (amount == null && varies) variedDose(med, at.map { it.amount ?: med.amount })
+    return if (amount == null && varies) variedDose(med, at.map { it.amount ?: med.amount })
     else medicineDose(med, amount ?: med.amount)
-    med.site?.let { parts += it }
-    if (withFood) med.food?.let { parts += FOOD_TEXT.getValue(it) }
-    return parts.joinToString(" · ")
 }
+
+private fun strengthText(med: Medicine) = med.strengthLabel ?: med.strength?.let(::fmtStrength)
+
+fun doseLine(med: Medicine, withFood: Boolean = true, amount: Double? = null): String =
+    listOfNotNull(strengthText(med), doseText(med, amount), med.site, if (withFood) med.food?.let(FOOD_TEXT::getValue) else null).joinToString(" · ")
+
+fun doseNote(med: Medicine, withFood: Boolean = true, extra: String? = null): String =
+    listOfNotNull(strengthText(med), med.site, if (withFood) med.food?.let(FOOD_TEXT::getValue) else null, extra).joinToString(" · ")
+
+fun keepTogether(text: String): String =
+    text.split(" · ").joinToString("\u00A0· ") { if (it.length <= 24) it.replace(' ', '\u00A0') else it }
 
 fun minutesLate(due: String, now: Instant): Int = Math.floorDiv(java.time.Duration.between(dueDate(due), now).seconds, 60L).toInt()
 
@@ -176,5 +182,7 @@ fun shortSchedule(s: Schedule): String = when (s) {
     is Schedule.Once -> "Once"
     is Schedule.Prn -> "When needed"
 }
+
+fun midLine(s: Schedule): String = if (s is Schedule.Weekdays) shortSchedule(s) else shortSchedule(s).lowercase()
 
 fun plural(n: Int, one: String, many: String = "${one}s") = "$n ${if (n == 1) one else many}"

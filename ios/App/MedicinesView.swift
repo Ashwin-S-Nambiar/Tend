@@ -63,9 +63,10 @@ struct MedicinesView: View {
             HStack(spacing: 12) {
                 PillChip(med, size: 48)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(med.name).font(.display(17, .bold)).oneLine()
-                    Text(doseLine(med, food: false)).font(.ui(14)).foregroundStyle(p.soft).oneLine()
-                    Text(shortSchedule(med.schedule) + (c?.total.map { " · day \(c!.n) of \($0)" } ?? "")).font(.ui(13)).foregroundStyle(p.soft).oneLine()
+                    let under = doseNote(med, food: false)
+                    NameLine(name: med.name, dose: doseText(med))
+                    if !under.isEmpty { Note(under).font(.ui(14)).foregroundStyle(p.soft) }
+                    Note(shortSchedule(med.schedule) + (c?.total.map { " · day \(c!.n) of \($0)" } ?? "")).font(.ui(13)).foregroundStyle(p.soft)
                 }
                 Spacer(minLength: 0)
                 if let info {
@@ -146,8 +147,8 @@ struct MedicineDetail: View {
                 HStack(spacing: 14) {
                     PillChip(med, size: 76)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(med.name).font(.display(28, relativeTo: .title)).oneLine(0.6).accessibilityAddTraits(.isHeader)
-                        Text(doseLine(med)).font(.ui(15)).foregroundStyle(p.soft).oneLine()
+                        Text(med.name).font(.display(28, relativeTo: .title)).noteLines().accessibilityAddTraits(.isHeader)
+                        Note(doseLine(med)).font(.ui(15)).foregroundStyle(p.soft)
                     }
                 }
                 schedule(med)
@@ -162,7 +163,7 @@ struct MedicineDetail: View {
                         if info.low { Pip(.low, size: 46) }
                         VStack(alignment: .leading, spacing: 1) {
                             Text("\(fmtNum(info.count)) left").font(.display(18, .bold)).oneLine()
-                            Text((info.days.map { "About \(plural($0, "day"))" } ?? "Only when needed") + (info.low ? " · refill soon" : "")).font(.ui(15)).foregroundStyle(p.soft).oneLine()
+                            Note((info.days.map { "About \(plural($0, "day"))" } ?? "Only when needed") + (info.low ? " · refill soon" : "")).font(.ui(15)).foregroundStyle(p.soft)
                         }
                         Spacer(minLength: 0)
                         RefillButton(med: med)
@@ -205,7 +206,7 @@ struct MedicineDetail: View {
             let parts = scheduleParts(med.schedule)
             VStack(alignment: .leading, spacing: 1) {
                 Text(parts.days).font(.ui(16, .semibold)).oneLine()
-                if let t = parts.times { Text(t.capitalizedFirst).font(.ui(15)).foregroundStyle(p.soft).oneLine() }
+                if let t = parts.times { Text(t.capitalizedFirst).font(.ui(15)).foregroundStyle(p.soft).noteLines() }
             }
         }
     }

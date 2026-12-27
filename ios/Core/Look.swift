@@ -83,6 +83,8 @@ extension Font {
 
 extension View {
     func oneLine(_ scale: CGFloat = 0.75) -> some View { lineLimit(1).minimumScaleFactor(scale).fixedSize(horizontal: false, vertical: true).dynamicTypeSize(...DynamicTypeSize.xxLarge) }
+
+    func noteLines() -> some View { lineLimit(nil).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true).dynamicTypeSize(...DynamicTypeSize.xxLarge) }
 }
 
 func sceneOrb(_ size: CGSize, _ scene: DayScene) -> (center: CGPoint, radius: CGFloat) {

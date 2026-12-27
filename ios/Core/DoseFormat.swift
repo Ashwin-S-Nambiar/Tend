@@ -38,19 +38,27 @@ func medicineDose(_ med: Medicine, _ amount: Double? = nil) -> String {
     return "\(fmtAmount(n)) \(n > 0 && n <= 1 ? one : many)"
 }
 
-func doseLine(_ med: Medicine, food: Bool = true, amount: Double? = nil) -> String {
-    var parts: [String] = []
-    if let l = med.strengthLabel { parts.append(l) } else if let s = med.strength { parts.append(fmtStrength(s)) }
+func doseText(_ med: Medicine, _ amount: Double? = nil) -> String {
     let at = med.schedule.anchors ?? []
     let varies = at.contains { $0.amount != nil && $0.amount != med.amount }
     if amount == nil, varies, !(med.form == .cream && med.instructions != nil) {
-        parts.append("\(at.map { fmtAmount($0.amount ?? med.amount) }.joined(separator: " / ")) \(med.doseUnit?.rawValue ?? med.form.nouns.many)")
-    } else {
-        parts.append(medicineDose(med, amount))
+        return "\(at.map { fmtAmount($0.amount ?? med.amount) }.joined(separator: " / ")) \(med.doseUnit?.rawValue ?? med.form.nouns.many)"
     }
-    if let s = med.site { parts.append(s) }
-    if food, let f = med.food { parts.append(f.text) }
-    return parts.joined(separator: " · ")
+    return medicineDose(med, amount)
+}
+
+func strengthText(_ med: Medicine) -> String? { med.strengthLabel ?? med.strength.map(fmtStrength) }
+
+func doseLine(_ med: Medicine, food: Bool = true, amount: Double? = nil) -> String {
+    [strengthText(med), doseText(med, amount), med.site, food ? med.food?.text : nil].compactMap { $0 }.joined(separator: " · ")
+}
+
+func doseNote(_ med: Medicine, food: Bool = true, extra: String? = nil) -> String {
+    [strengthText(med), med.site, food ? med.food?.text : nil, extra].compactMap { $0 }.joined(separator: " · ")
+}
+
+func keepTogether(_ text: String) -> String {
+    text.components(separatedBy: " · ").map { $0.count <= 24 ? $0.replacingOccurrences(of: " ", with: "\u{a0}") : $0 }.joined(separator: "\u{a0}· ")
 }
 
 func minutesLate(_ due: String, _ now: Date) -> Int { Int((now.timeIntervalSince(dueDate(due)) / 60).rounded(.down)) }
@@ -133,6 +141,11 @@ func shortSchedule(_ s: Schedule) -> String {
     case .once: "Once"
     case .prn: "When needed"
     }
+}
+
+func midLine(_ s: Schedule) -> String {
+    if case .weekdays = s { return shortSchedule(s) }
+    return shortSchedule(s).lowercased()
 }
 
 func plural(_ n: Int, _ one: String, _ many: String? = nil) -> String { "\(n) \(n == 1 ? one : many ?? "\(one)s")" }

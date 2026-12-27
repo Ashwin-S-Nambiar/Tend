@@ -52,6 +52,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
+import co.ashwin.tend.ui.Name
+import co.ashwin.tend.ui.Note
 import co.ashwin.tend.core.Anchor
 import co.ashwin.tend.core.ClockTime
 import co.ashwin.tend.core.DEFAULT_ROUTINES
@@ -694,8 +696,8 @@ private fun ReviewFields(d: Draft, set: (Draft) -> Unit, routines: List<Routine>
     Row(Modifier.fillMaxWidth().background(p.milk, RoundedCornerShape(22.dp)).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Pill(med.look, d.form, 40.dp)
         Column(Modifier.weight(1f)) {
-            Line(med.name, display(21, 700, 1.2f, p.ink))
-            Line(doseLine(med), body(14, 400, 1.35f, p.soft))
+            Name(med.name, display(21, 700, 1.2f, p.ink))
+            Note(doseLine(med), body(14, 400, 1.35f, p.soft))
         }
         EditBtn("Edit medicine details") { edit(0) }
     }

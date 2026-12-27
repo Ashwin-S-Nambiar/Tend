@@ -28,6 +28,15 @@ class DoseFormatTest {
     @Test fun `a dose line`() {
         val med = base.copy(name = "Metformin", strength = Strength(500.0, Unit.Mg), food = Food.After)
         assertEquals("500 mg · 1 tablet · after food", doseLine(med))
+        assertEquals("1 tablet", doseText(med))
+        assertEquals("500 mg · after food · day 3 of 5", doseNote(med, extra = "day 3 of 5"))
+        assertEquals("", doseNote(base.copy(strength = null, food = null)))
+    }
+
+    @Test fun `a note only breaks between its parts`() {
+        assertEquals("due\u00A08:30\u00A0AM\u00A0· 1\u00A0h\u00A042\u00A0min\u00A0after", keepTogether("due 8:30 AM · 1 h 42 min after"))
+        val long = "the back of the upper left arm"
+        assertEquals(long, keepTogether(long))
     }
 
     @Test fun `anchors in plain words, never abbreviations`() {
@@ -44,4 +53,9 @@ class DoseFormatTest {
 
     @Test fun `weekday schedules`() =
         assertEquals("Saturdays, at breakfast", scheduleText(Schedule.Weekdays(listOf(6), listOf(br()))))
+
+    @Test fun `a day keeps its capital in the middle of a line`() {
+        assertEquals("Saturdays", midLine(Schedule.Weekdays(listOf(6), listOf(br()))))
+        assertEquals("twice a day", midLine(Schedule.Daily(listOf(br(), di()))))
+    }
 }

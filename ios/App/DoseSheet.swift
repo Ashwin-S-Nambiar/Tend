@@ -74,10 +74,10 @@ struct DoseSheet: View {
         return HStack(spacing: 12) {
             Pip(slot.state == .done ? .taken : overdue ? .nudge : slot.state == .due ? .due : .idle, size: 76, poke: true)
             VStack(alignment: .leading, spacing: 2) {
-                Text("\(slot.label) · \(slot.state == .upcoming ? "at" : "due") \(fmtTime(slot.key))\(day == "today" ? fmtGap(slot.key, router.now).map { " · \($0)" } ?? "" : ", \(day)")")
-                    .font(.display(15, .semibold)).foregroundStyle(p.pipInk).oneLine()
+                Note("\(slot.label) · \(slot.state == .upcoming ? "at" : "due") \(fmtTime(slot.key))\(day == "today" ? fmtGap(slot.key, router.now).map { " · \($0)" } ?? "" : ", \(day)")")
+                    .font(.display(15, .semibold)).foregroundStyle(p.pipInk)
                 Text(slot.state == .done ? "All logged" : n == 1 ? "Time for \(store.meds.find(slot.doses[0].medId)?.name ?? "your medicine")" : "Time for \(n) medicines")
-                    .font(.display(26, relativeTo: .title2)).oneLine(0.6).accessibilityAddTraits(.isHeader)
+                    .font(.display(26, relativeTo: .title2)).noteLines().accessibilityAddTraits(.isHeader)
             }
             Spacer(minLength: 0)
         }

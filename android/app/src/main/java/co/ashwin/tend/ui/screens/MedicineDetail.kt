@@ -1,5 +1,7 @@
 package co.ashwin.tend.ui.screens
 
+import co.ashwin.tend.ui.Name
+import co.ashwin.tend.ui.Note
 import co.ashwin.tend.ui.GlassMenu
 import co.ashwin.tend.ui.LocalBottom
 import androidx.compose.foundation.background
@@ -134,8 +136,8 @@ private fun Detail(med: Medicine, top: Dp, inPanel: Boolean) {
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.Top) {
                     Box(Modifier.size(80.dp).background(p.milk, RoundedCornerShape(24.dp)), contentAlignment = Alignment.Center) { Pill(med.look, med.form, 50.dp) }
                     Column(Modifier.weight(1f).padding(top = 4.dp)) {
-                        Line(med.name, display(28, 800, 1.15f, p.ink), Modifier.semantics { heading() })
-                        Line(doseLine(med), body(16, 400, 1.4f, p.soft))
+                        Name(med.name, display(28, 800, 1.15f, p.ink), Modifier.semantics { heading() })
+                        Note(doseLine(med), body(16, 400, 1.4f, p.soft))
                     }
                     if (inPanel) IconBtn(Ic.More, "More options") { menu = true }
                 }
@@ -163,7 +165,7 @@ private fun Detail(med: Medicine, top: Dp, inPanel: Boolean) {
                     if (info.low) Pip(Mood.Low, size = 48.dp)
                     Column(Modifier.weight(1f)) {
                         Line("${fmtNum(info.count)} left", body(17, 700, 1.3f, p.ink))
-                        Line((info.days?.let { "About ${plural(it, "day")}" } ?: "Only when needed") + if (info.low) " · refill soon" else "", body(15, 400, 1.4f, p.soft))
+                        Note((info.days?.let { "About ${plural(it, "day")}" } ?: "Only when needed") + if (info.low) " · refill soon" else "", body(15, 400, 1.4f, p.soft))
                     }
                     RefillButton(med)
                 }
